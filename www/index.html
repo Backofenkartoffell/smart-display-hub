@@ -134,7 +134,7 @@
   #osk button { flex: 1; height: 48px; font-size: 21px; font-family: inherit; background: #2b313b; color: #fff; border: 0; border-radius: 8px; }
   #osk button.w2 { flex: 1.8; font-size: 17px; } #osk button.w6 { flex: 5; }
   #osk button.on, #osk button:active { background: var(--accent); }
-  html[lang=en] body.editing .grid > .card:not(#topbar)::after { content: "👆 Tap to select"; }
+  html[lang=en] body.editing .grid > .card:not(#topbar)::after { content: "👆 Tap or swipe"; }
   html[lang=en] body.editing .grid > .card.sel:not(#topbar)::after { content: "✓ Selected\A now tap the target"; }
   html[lang=en] body.editing.has-sel .grid > .card:not(.sel):not(#topbar)::after { content: "⇄ Tap here\A to swap"; }
   /* Kalender in einer kleinen Kachel: kompakt */
@@ -157,8 +157,9 @@
   body.editing #gear, body.editing #topbar .menu { display: none; }
   body.editing .grid > .card:not(#topbar) { outline: 3px dashed var(--accent); outline-offset: -3px; cursor: grab; touch-action: none; }
   body.editing .grid > .card:not(#topbar) > * { pointer-events: none; }
+  body.editing .grid { -webkit-user-select: none; user-select: none; }
   body.editing .grid > .card.sel:not(#topbar) { outline: 4px solid var(--warm); }
-  body.editing .grid > .card:not(#topbar)::after { content: "👆 Antippen zum Auswählen"; position: absolute; inset: 0; z-index: 3;
+  body.editing .grid > .card:not(#topbar)::after { content: "👆 Antippen oder ziehen"; position: absolute; inset: 0; z-index: 3;
     display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px;
     font-size: 24px; font-weight: 600; color: #fff; background: rgba(0,0,0,.55); border-radius: inherit; }
   body.editing .grid > .card.sel:not(#topbar)::after { content: "✓ Ausgewählt\A jetzt Ziel antippen"; white-space: pre-line; background: rgba(255,170,40,.45); }
@@ -335,7 +336,7 @@
   <section class="card" id="topbar">
     <button id="gear" aria-label="Design">⚙</button>
     <div id="edit-bar">
-      <span>Kachel antippen, dann die Ziel-Kachel antippen – oder direkt ziehen</span>
+      <span><b>Tippen oder Ziehen:</b> Kachel antippen, dann Ziel antippen – oder Kachel kurz halten und auf das Ziel ziehen</span>
       <button class="btn" id="edit-mirror">⇄ Seiten tauschen</button>
       <button class="btn" id="edit-done">✓ Fertig</button>
     </div>
@@ -548,8 +549,8 @@
         <div class="field">
           <div class="sub">Kacheln anordnen</div>
           <button class="btn wide" id="lay-edit">✋ Kacheln verschieben</button>
-          <p class="help" data-en="Opens the start page in edit mode. Tap one tile, then another – they swap places. You can also drag a tile onto another one. &lt;b&gt;Done&lt;/b&gt; at the top saves the layout.">Öffnet die Startseite im Bearbeiten-Modus. Erst eine Kachel antippen, dann die andere – die beiden tauschen den Platz.
-            Man kann eine Kachel auch direkt auf eine andere ziehen. Mit <b>Fertig</b> oben wird gespeichert.</p>
+          <p class="help" data-en="Opens the start page in edit mode. Tap or swipe: tap one tile, then another – they swap places. Or hold a tile briefly and drag it onto another one. &lt;b&gt;Done&lt;/b&gt; at the top saves the layout.">Öffnet die Startseite im Bearbeiten-Modus. Tippen oder Ziehen: erst eine Kachel antippen, dann die andere – die beiden tauschen den Platz.
+            Oder eine Kachel kurz gedrückt halten und auf eine andere ziehen. Mit <b>Fertig</b> oben wird gespeichert.</p>
         </div>
         <div class="field">
           <div class="sub">Große Kachel</div>
@@ -1585,18 +1586,38 @@ function laySwap(a, b) {
   [LAY.slots[i], LAY.slots[j]] = [LAY.slots[j], LAY.slots[i]];
   saveLayout();
 }
-document.querySelector(".grid").addEventListener("pointerdown", e => {
+/* Tippen: ueber "click" (kommt bei Touch und Maus zuverlaessig, auch wenn WebKit Touch-Pointer abbricht).
+   Ziehen: erst nach kurzem Halten (DRAG_DELAY), damit Tippen nie versehentlich als Ziehen zaehlt. */
+const DRAG_DELAY = 250, DRAG_DIST = 25;
+let layNoClickUntil = 0, layLastTap = 0;
+function layTap(c) {
+  const now = Date.now();
+  if (now < layNoClickUntil || now - layLastTap < 300) return;   // doppelte Ereignisse / direkt nach Ziehen ignorieren
+  layLastTap = now;
+  if (laySelected && laySelected !== c && layCards().includes(laySelected)) { laySwap(laySelected, c); laySel(null); }
+  else laySel(laySelected === c ? null : c);
+}
+document.querySelector(".grid").addEventListener("click", e => {
   if (!document.body.classList.contains("editing")) return;
   const c = e.target.closest(".grid > .card");
   if (!c || c.id === "topbar") return;
-  e.preventDefault();
-  layDrag = { c, x: e.clientX, y: e.clientY, moved: false };
+  e.preventDefault(); e.stopPropagation();
+  layTap(c);
+}, true);
+document.querySelector(".grid").addEventListener("pointerdown", e => {
+  if (!document.body.classList.contains("editing") || layDrag) return;
+  const c = e.target.closest(".grid > .card");
+  if (!c || c.id === "topbar") return;
+  layDrag = { c, id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), moved: false };
 }, true);
 document.addEventListener("pointermove", e => {
-  if (!layDrag) return;
+  if (!layDrag || e.pointerId !== layDrag.id) return;
   const dx = e.clientX - layDrag.x, dy = e.clientY - layDrag.y;
-  if (!layDrag.moved && Math.hypot(dx, dy) < 30) return;   // kleines Wackeln beim Tippen = kein Ziehen
-  layDrag.moved = true;
+  if (!layDrag.moved) {
+    if (Math.hypot(dx, dy) < DRAG_DIST) return;                        // kleines Wackeln = Tippen
+    if (Date.now() - layDrag.t < DRAG_DELAY) { layDrag.x = e.clientX; layDrag.y = e.clientY; layDrag.t = Date.now(); return; }
+    layDrag.moved = true; layDrag.x = e.clientX - dx; layDrag.y = e.clientY - dy;
+  }
   const s = SCALE;
   layDrag.c.classList.add("drag");
   layDrag.c.style.transform = `translate(${dx / s}px, ${dy / s}px)`;
@@ -1604,14 +1625,14 @@ document.addEventListener("pointermove", e => {
   layCards().forEach(k => k.classList.toggle("target", k === t));
 });
 function layEnd(e, cancel) {
-  if (!layDrag) return;
+  if (!layDrag || (e.pointerId !== undefined && e.pointerId !== layDrag.id)) return;
   const { c, moved } = layDrag; layDrag = null;
   c.classList.remove("drag"); c.style.transform = "";
   layCards().forEach(k => k.classList.remove("target"));
+  if (!moved) return;                                                   // Tippen erledigt der click-Handler
+  layNoClickUntil = Date.now() + 400;
   if (cancel) return;
-  if (moved) { const t = layAt(e.clientX, e.clientY, c); if (t) laySwap(c, t); laySel(null); }
-  else if (laySelected && laySelected !== c) { laySwap(laySelected, c); laySel(null); }
-  else laySel(laySelected === c ? null : c);
+  const t = layAt(e.clientX, e.clientY, c); if (t) laySwap(c, t); laySel(null);
 }
 document.addEventListener("pointerup", e => layEnd(e));
 document.addEventListener("pointercancel", e => layEnd(e, true));
@@ -1676,7 +1697,8 @@ document.addEventListener("keydown", e => {
 
 /* ---------- Englisch: feste Texte per Woerterbuch ersetzen (Geraete-, Szenen- und Ortsnamen bleiben) ---------- */
 const EN_TXT = {
-"Kachel antippen, dann die Ziel-Kachel antippen – oder direkt ziehen": "Tap a tile, then the target tile – or just drag it",
+"Tippen oder Ziehen:": "Tap or swipe:",
+"Kachel antippen, dann Ziel antippen – oder Kachel kurz halten und auf das Ziel ziehen": "tap a tile, then the target – or hold a tile briefly and drag it onto the target",
 "⇄ Seiten tauschen": "⇄ Swap sides",
 "✓ Fertig": "✓ Done",
 "Uhr antippen = Nachtmodus": "Tap clock = night mode",
