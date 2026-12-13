@@ -243,7 +243,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.startswith("/api/update/apply"):
             try:
                 d = self._body()
-                r = updater.apply(str(d.get("sha", "")), d.get("ui"))
+                r = updater.apply(str(d.get("version", "")), d.get("ui"))
             except updater.UpdateError as e:
                 return self._json({"ok": False, "error": str(e)}, 400)
             except Exception as e:

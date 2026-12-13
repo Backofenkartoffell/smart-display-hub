@@ -56,16 +56,11 @@ mkdir -p "$DEST/www"
 if [ "$SRC" != "$DEST" ]; then
   cp "$SRC"/*.py "$SRC"/kiosk.sh "$DEST"/
   cp -r "$SRC"/www/. "$DEST"/www/
-  for f in README.md README.de.md LICENSE uninstall.sh; do if [ -f "$SRC/$f" ]; then cp "$SRC/$f" "$DEST"/; fi; done
+  for f in README.md README.de.md CHANGELOG.md LICENSE VERSION uninstall.sh; do if [ -f "$SRC/$f" ]; then cp "$SRC/$f" "$DEST"/; fi; done
 fi
 chmod +x "$DEST"/kiosk.sh "$DEST"/server.py "$DEST"/browser.py "$DEST"/uninstall.sh 2>/dev/null || true
 [ -f "$DEST/settings.json" ] && chmod 600 "$DEST/settings.json"
-# Installierte Version merken (fuer "Update" in den Einstellungen), wenn aus einem git-Clone installiert wird
-SHA="$(git -C "$SRC" rev-parse HEAD 2>/dev/null || true)"
-if [ -n "$SHA" ]; then
-  DATE="$(git -C "$SRC" log -1 --format=%cI 2>/dev/null || true)"
-  printf '{"sha": "%s", "date": "%s"}\n' "$SHA" "$DATE" > "$DEST/version.json"
-fi
+rm -f "$DEST/version.json"     # alte Versionskennung; die Version steht jetzt in VERSION
 
 echo "==> 3/4 Autostart"
 mkdir -p "$HOME/.config/autostart"

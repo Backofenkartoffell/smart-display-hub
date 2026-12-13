@@ -102,15 +102,21 @@ a sudoers rule for `timedatectl`, otherwise the page shows a hint.
 
 ### Updates and backups
 
-Under **⚙ → 🔄 Update** the dashboard checks GitHub for a newer version (automatically once a day, can be turned off;
-a dot on ⚙ shows when one is available). **Update now** downloads it and replaces only the program files, your
+Versions are named **year.number** – 26.1 is the first release of 2026, 26.2 the second, a bug fix becomes 26.2.1.
+The installed version is in `VERSION` and shown under ⚙ → Help; what changed is in [CHANGELOG.md](CHANGELOG.md) and on the
+[releases page](https://github.com/Backofenkartoffell/smart-display-hub/releases).
+
+Under **⚙ → 🔄 Update** the dashboard checks GitHub for a newer release (automatically once a day, can be turned off;
+a dot on ⚙ shows when one is available) and shows its changes. **Update** downloads it and replaces only the program files, your
 settings stay. Before every update a backup is made automatically.
 
 A backup contains the program files, `settings.json` (including passwords) and the design/tile layout. Backups are stored
 on the device in `~/dashboard/backups` (readable only by your user); the last 5 are kept. **Restore** brings everything back
 and restarts the dashboard. New system packages are not installed by an update.
 
-Forks: set your own repository in `updater.py` (`REPO = "user/repo"`).
+Forks: set your own repository in `updater.py` (`REPO = "user/repo"`) and publish releases with tags like `v26.1`;
+the repository must contain a `VERSION` file with the same number. Only published releases count – pushes to `main` and
+pre-releases are not offered as updates.
 
 ### Windows PC (OBS and PC stats)
 
@@ -132,7 +138,8 @@ Forks: set your own repository in `updater.py` (`REPO = "user/repo"`).
 | `server.py`      | local web server on 127.0.0.1:8080: system stats, PC stats, OBS auth |
 | `hb.py`          | Homebridge client (cameras and alarm systems are never shown)        |
 | `settings.py`    | reads and writes `settings.json`                                     |
-| `updater.py`     | update check and installation from GitHub                            |
+| `updater.py`     | update check and installation from GitHub releases                   |
+| `VERSION`        | installed version number (e.g. 26.1)                                 |
 | `backup.py`      | create, list and restore backups                                     |
 | `timeset.py`     | system time and time zone (timedatectl)                              |
 | `www/index.html` | the whole interface (HTML/CSS/JS, no build step)                     |

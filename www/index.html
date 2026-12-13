@@ -780,7 +780,7 @@
           <button class="btn wide" id="upd-check">🔍 Nach Updates suchen</button>
           <div class="test-res" id="upd-res"></div>
           <div class="upd-list" id="upd-changes"></div>
-          <button class="btn wide" id="upd-go" style="display:none">⬇ Jetzt aktualisieren</button>
+          <button class="btn wide" id="upd-go" style="display:none">⬇ Aktualisieren</button>
           <p class="help" data-en="Downloads the latest version from GitHub and replaces only the program files – your settings stay. A backup is made automatically first. The dashboard then restarts briefly. New system packages are not installed this way; if an update ever needs them, the release notes will say so.">Lädt die neueste Version von GitHub und ersetzt nur die Programmdateien – deine Einstellungen bleiben erhalten.
             Vorher wird automatisch ein Backup angelegt. Danach startet das Dashboard kurz neu. Neue Systempakete werden dabei nicht installiert;
             falls ein Update mal welche braucht, steht das in den Änderungen.</p>
@@ -791,8 +791,8 @@
             <button class="btn small" data-updcheck="1">An</button>
             <button class="btn small" data-updcheck="0">Aus</button>
           </div>
-          <p class="help" data-en="Checks GitHub once a day. If there is a new version, a dot appears on ⚙. Nothing is installed unless you tap &lt;b&gt;Update now&lt;/b&gt;.">Schaut einmal am Tag bei GitHub nach. Gibt es eine neue Version, erscheint ein Punkt am ⚙.
-            Installiert wird nur, wenn du <b>Jetzt aktualisieren</b> antippst.</p>
+          <p class="help" data-en="Checks GitHub once a day. If there is a new version, a dot appears on ⚙. Nothing is installed unless you tap &lt;b&gt;Update&lt;/b&gt;.">Schaut einmal am Tag bei GitHub nach. Gibt es eine neue Version, erscheint ein Punkt am ⚙.
+            Installiert wird nur, wenn du <b>Aktualisieren</b> antippst.</p>
         </div>
         <div class="field">
           <div class="sub">Backups</div>
@@ -824,6 +824,7 @@
           <button class="btn wide" id="set-reload">⟳ Dashboard neu laden</button>
           <p class="help" data-en="Reloads the page – helps if something hangs. Settings are kept.">Lädt die Seite neu – hilft, falls etwas hängt. Einstellungen bleiben erhalten.</p>
         </div>
+        <p class="help" id="about-ver" style="margin-top:4px"></p>
       </div>
 
     </div>
@@ -885,14 +886,13 @@ if (DEMO) {
     if (u.startsWith("/api/settings")) return J(set);
     if (u.startsWith("/api/time/zones")) return J({ zones: ["Europe/Berlin", "Europe/Busingen"] });
     if (u.startsWith("/api/time")) return J({ ok: true, now: Date.now() / 1000, timezone: "Europe/Berlin", ntp: true, synced: true, canNtp: true });
-    if (u.startsWith("/api/update/installed")) return J({ sha: "1c530cd0000000000000000000000000000000ab", date: "2026-12-13T01:20:00Z" });
-    if (u.startsWith("/api/update")) return J({ ok: true, available: true, ahead: 2,
-      installed: { sha: "1c530cd0000000000000000000000000000000ab", date: "2026-12-13T01:20:00Z" },
-      latest: { sha: "ce89663e0c637c4d92595a8469a758038fcfba75", date: "2026-12-13T01:39:27Z", message: "" },
-      changes: [N("Wetter-Kachel wächst mit der Kachelgröße", "Weather tile scales with its size"), N("Python mit GTK/WebKit automatisch wählen", "Pick a Python that has GTK/WebKit")] });
+    if (u.startsWith("/api/update/installed")) return J({ version: "26.1" });
+    if (u.startsWith("/api/update")) return J({ ok: true, available: true, installed: { version: "26.1" },
+      latest: { version: "26.2", date: "2026-12-20T10:00:00Z" },
+      changes: [{ version: "26.2", date: "2026-12-20T10:00:00Z", notes: "### Deutsch\n- Neue Kachel **Musik**\n- Kalender zeigt Termine\n### English\n- New **music** tile\n- Calendar shows events" }] });
     if (u.startsWith("/api/backup")) return J({ keep: 5, backups: [
-      { id: "b2", created: Date.now() / 1000 - 3600, reason: "update", sha: "b29b59b", settings: true },
-      { id: "b1", created: Date.now() / 1000 - 86400 * 2, reason: "manual", sha: "dede49a", settings: true }] });
+      { id: "b2", created: Date.now() / 1000 - 3600, reason: "update", version: "26.1", settings: true },
+      { id: "b1", created: Date.now() / 1000 - 86400 * 2, reason: "manual", version: "26.1", settings: true }] });
     if (u.startsWith("/api/")) return J({});
     return realFetch(url, opt);
   };
@@ -1606,6 +1606,8 @@ function showPage(p) {
   if (p === "obs") obsSceneSetup();
   if (p === "update") { updCheck(false); bkLoad(); }
   if (p === "zeit") tmLoad(true);
+  if (p === "info") fetch("/api/update/installed").then(r => r.json()).then(v =>
+    $("about-ver").innerHTML = `Smart Display Hub · <b>${v.version ? "Version " + esc(v.version) : L("Version unbekannt", "version unknown")}</b>`).catch(() => {});
 }
 function fillSettings() {
   if (!SET) return;
@@ -1951,22 +1953,32 @@ function confirm2(btn, fn) {
   btn.dataset.lbl = btn.textContent; btn.classList.add("confirm"); btn.textContent = L("Sicher? Nochmal tippen", "Sure? Tap again");
   btn.t = setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = btn.dataset.lbl; }, 4000);
 }
+// Release-Text: Abschnitt "### Deutsch" / "### English" passend zur Sprache, sonst alles
+function relNotes(md) {
+  const parts = {}, re = /^###\s*(Deutsch|English)\s*$/gim; let m, last = null, idx = 0;
+  while ((m = re.exec(md))) { if (last) parts[last] = md.slice(idx, m.index); last = m[1].toLowerCase(); idx = re.lastIndex; }
+  if (last) parts[last] = md.slice(idx);
+  const txt = (parts[LANG === "en" ? "english" : "deutsch"] || md).trim();
+  return txt.split(/\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"))
+    .map(l => `<div class="ch">${esc(l.replace(/^[-*]\s*/, "")).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</div>`).join("");
+}
 async function updCheck(force) {
   testRes("upd-res", "", L("Suche nach Updates …", "Checking for updates …"));
   $("upd-go").style.display = "none"; $("upd-changes").innerHTML = "";
   let d;
   try { d = await (await fetch("/api/update" + (force ? "?force=1" : ""))).json(); } catch (e) { return testRes("upd-res", "bad", L("Server nicht erreichbar", "Server not reachable")); }
-  const inst = d.installed || {};
-  $("upd-ver").innerHTML = `${L("Installiert", "Installed")}: <b>${inst.sha ? inst.sha.slice(0, 7) : L("unbekannt", "unknown")}</b>` +
-    (inst.date ? ` <span>(${fmtWhen(inst.date)})</span>` : "");
+  const inst = (d.installed || {}).version;
+  $("upd-ver").innerHTML = `${L("Installiert", "Installed")}: <b>${inst ? "Version " + esc(inst) : L("unbekannt", "unknown")}</b>`;
   if (!d.ok) { updBadge(false); return testRes("upd-res", "bad", L("GitHub nicht erreichbar – keine Internetverbindung?", "GitHub not reachable – no internet connection?")); }
   updBadge(d.available);
-  if (!d.available) return testRes("upd-res", "ok", L("Du hast die neueste Version ✓", "You have the latest version ✓"));
-  updLatest = d.latest.sha;
-  testRes("upd-res", "ok", `${L("Neue Version verfügbar", "New version available")}: <b>${d.latest.sha.slice(0, 7)}</b> (${fmtWhen(d.latest.date)})` +
-    (!inst.sha ? `<br>${L("Die installierte Version ist unbekannt – das Update installiert den neuesten Stand.", "The installed version is unknown – the update installs the latest version.")}` : "") +
-    (d.ahead ? `<br>${d.ahead} ${L(d.ahead === 1 ? "Änderung" : "Änderungen", d.ahead === 1 ? "change" : "changes")}:` : ""));
-  $("upd-changes").innerHTML = (d.changes.length ? d.changes : [d.latest.message]).map(c => `<div class="ch">${esc(c)}</div>`).join("");
+  if (!d.latest) return testRes("upd-res", "", L("Noch keine Version veröffentlicht.", "No version published yet."));
+  if (!d.available) return testRes("upd-res", "ok", `${L("Du hast die neueste Version ✓", "You have the latest version ✓")} (${esc(d.latest.version)})`);
+  updLatest = d.latest.version;
+  testRes("upd-res", "ok", `${L("Neue Version verfügbar", "New version available")}: <b>${esc(d.latest.version)}</b> (${fmtWhen(d.latest.date)})` +
+    (!inst ? `<br>${L("Die installierte Version ist unbekannt – das Update installiert die neueste Version.", "The installed version is unknown – the update installs the latest version.")}` : ""));
+  $("upd-changes").innerHTML = d.changes.map(c => `<div class="sub" style="margin:8px 0 2px">${L("Version", "Version")} ${esc(c.version)} · ${fmtWhen(c.date)}</div>` +
+    relNotes(c.notes || "")).join("");
+  $("upd-go").textContent = `⬇ ${L("Auf Version", "Update to version")} ${d.latest.version} ${L("aktualisieren", "")}`.trim();
   $("upd-go").style.display = "";
 }
 function waitRestart(ui, title) {
@@ -1985,7 +1997,7 @@ $("upd-go").onclick = () => confirm2($("upd-go"), async () => {
   testRes("upd-res", "", L("Lade Update und lege Backup an …", "Downloading update and creating backup …"));
   $("upd-go").disabled = true;
   try {
-    const r = await postJson("/api/update/apply", { sha: updLatest, ui: uiSnap() });
+    const r = await postJson("/api/update/apply", { version: updLatest, ui: uiSnap() });
     if (!r.ok) throw new Error(r.error || "?");
     waitRestart(null, L("Update installiert – wird neu gestartet …", "Update installed – restarting …"));
   } catch (e) {
@@ -1999,7 +2011,7 @@ async function bkLoad() {
   try { d = await (await fetch("/api/backup")).json(); } catch (e) { return; }
   $("bk-list").innerHTML = d.backups.length ? d.backups.map(b => `<div class="bk-row"><div class="bk-t">${fmtWhen(b.created)}<br><span>` +
       `${b.reason === "update" ? L("Automatisch vor Update", "Automatic, before update") : L("Manuell", "Manual")}` +
-      `${b.sha ? " · " + L("Version", "version") + " " + b.sha : ""}</span></div>` +
+      `${b.version ? " · Version " + esc(b.version) : ""}</span></div>` +
       `<button class="btn" data-bk="${esc(b.id)}">↺ ${L("Wiederherstellen", "Restore")}</button></div>`).join("")
     : `<div class="help">${L("Noch keine Backups.", "No backups yet.")}</div>`;
   $("bk-list").querySelectorAll("[data-bk]").forEach(btn => btn.onclick = () => confirm2(btn, async () => {
@@ -2200,7 +2212,7 @@ const EN_TXT = {
 "Zeitzone": "Time zone",
 "Zeitzone suchen, z. B. Berlin": "Search time zone, e.g. London",
 "🔍 Nach Updates suchen": "🔍 Check for updates",
-"⬇ Jetzt aktualisieren": "⬇ Update now",
+"⬇ Aktualisieren": "⬇ Update",
 "💾 Backup jetzt erstellen": "💾 Create backup now",
 "Wird neu gestartet …": "Restarting …",
 "Das dauert meist 10–30 Sekunden. Bitte nicht ausschalten.": "This usually takes 10–30 seconds. Please do not switch off.",

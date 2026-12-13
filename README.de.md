@@ -78,15 +78,21 @@ anderen Systemen z. B. per sudoers-Regel für `timedatectl` freigeben, sonst zei
 
 ### Updates und Backups
 
+Versionen heißen **Jahr.Nummer** – 26.1 ist die erste Version 2026, 26.2 die zweite, eine Fehlerkorrektur wird 26.2.1.
+Die installierte Version steht in `VERSION` und unter ⚙ → Hilfe; was sich geändert hat, steht in [CHANGELOG.md](CHANGELOG.md)
+und auf der [Release-Seite](https://github.com/Backofenkartoffell/smart-display-hub/releases).
+
 Unter **⚙ → 🔄 Update** schaut das Dashboard bei GitHub nach einer neuen Version (automatisch einmal am Tag, abschaltbar;
-ein Punkt am ⚙ zeigt an, wenn es eine gibt). **Jetzt aktualisieren** lädt sie herunter und ersetzt nur die Programmdateien,
+ein Punkt am ⚙ zeigt an, wenn es eine gibt) und zeigt die Änderungen. **Aktualisieren** lädt sie herunter und ersetzt nur die Programmdateien,
 deine Einstellungen bleiben erhalten. Vor jedem Update wird automatisch ein Backup angelegt.
 
 Ein Backup enthält die Programmdateien, `settings.json` (mit Passwörtern) und Design/Kachel-Anordnung. Backups liegen auf
 dem Gerät in `~/dashboard/backups` (nur für deinen Benutzer lesbar), die letzten 5 bleiben erhalten. **Wiederherstellen**
 holt alles zurück und startet das Dashboard neu. Neue Systempakete installiert ein Update nicht.
 
-Für Forks: Das eigene Repository in `updater.py` eintragen (`REPO = "user/repo"`).
+Für Forks: Das eigene Repository in `updater.py` eintragen (`REPO = "user/repo"`) und Releases mit Tags wie `v26.1`
+veröffentlichen; im Repository muss eine Datei `VERSION` mit derselben Nummer liegen. Nur veröffentlichte Releases zählen –
+Änderungen auf `main` und Vorabversionen werden nicht als Update angeboten.
 
 ### Windows-PC (für OBS und PC-Auslastung)
 
@@ -121,7 +127,8 @@ Für Forks: Das eigene Repository in `updater.py` eintragen (`REPO = "user/repo"
 | `server.py`    | lokaler Webserver auf 127.0.0.1:8080, Systemwerte, OBS-Anmeldung |
 | `hb.py`        | Anbindung an Homebridge                                         |
 | `settings.py`  | liest und speichert `settings.json`                            |
-| `updater.py`   | Update-Suche und -Installation von GitHub                      |
+| `updater.py`   | Update-Suche und -Installation aus GitHub-Releases             |
+| `VERSION`      | installierte Versionsnummer (z. B. 26.1)                       |
 | `backup.py`    | Backups erstellen, auflisten, wiederherstellen                 |
 | `timeset.py`   | Systemzeit und Zeitzone (timedatectl)                          |
 | `www/index.html` | die komplette Oberfläche                                     |

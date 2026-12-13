@@ -1,16 +1,20 @@
-"""Updates direkt aus dem GitHub-Repository.
+"""Updates aus den GitHub-Releases des Projekts.
 
-- check(): fragt bei GitHub den neuesten Stand von REPO/BRANCH ab und vergleicht ihn mit version.json
-- apply(): laedt genau diesen Stand als Archiv, prueft die Python-Dateien und ersetzt nur Programmdateien.
-  settings.json und alles andere bleibt unangetastet. Bei einem Fehler bleibt die alte Version erhalten.
+Versionen heissen Jahr.Nummer, z. B. 26.1 = erste Version 2026, 26.2 = zweite, 26.2.1 = Fehlerkorrektur.
+Die installierte Version steht in der Datei VERSION. Ein Release auf GitHub heisst v26.2 (Tag) und enthaelt
+im Text die Aenderungen.
+
+- check(): fragt die Releases ab und vergleicht mit VERSION
+- apply(): laedt genau dieses Release, prueft die Python-Dateien, legt ein Backup an und ersetzt nur
+  Programmdateien. settings.json und alles andere bleibt unangetastet. Bei einem Fehler bleibt die alte Version.
 
 Wer das Projekt forkt, traegt hier sein eigenes Repository ein.
 """
 import io
 import json
 import os
+import re
 import shutil
-import stat
 import tarfile
 import tempfile
 import threading
@@ -20,29 +24,34 @@ import urllib.request
 import backup
 
 REPO = "Backofenkartoffell/smart-display-hub"
-BRANCH = "main"
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-VERSION_FILE = os.path.join(DIR, "version.json")
+VERSION_FILE = os.path.join(DIR, "VERSION")
 UA = {"User-Agent": "smart-display-hub-updater", "Accept": "application/vnd.github+json"}
 MAX_SIZE = 30 * 1024 * 1024
 EXEC = {"kiosk.sh", "install.sh", "uninstall.sh", "server.py", "browser.py"}
+VER_RE = re.compile(r"^\d{2}\.\d{1,3}(\.\d{1,3})?$")
 
 _lock = threading.Lock()
-_cache = {"t": 0, "data": None}
+_cache = {"t": 0, "data": None, "releases": {}}
 
 
 class UpdateError(Exception):
     pass
 
 
+def vtuple(v):
+    v = str(v or "").strip().lstrip("vV")
+    return tuple(int(x) for x in v.split(".")) if VER_RE.match(v) else ()
+
+
 def installed():
     try:
         with open(VERSION_FILE, encoding="utf-8") as f:
-            v = json.load(f)
-            return {"sha": str(v.get("sha", "")), "date": str(v.get("date", ""))}
-    except (OSError, ValueError):
-        return {"sha": "", "date": ""}
+            v = f.read().strip()
+        return {"version": v if vtuple(v) else ""}
+    except OSError:
+        return {"version": ""}
 
 
 def _get_json(url, timeout=8):
@@ -52,25 +61,27 @@ def _get_json(url, timeout=8):
 
 
 def check(max_age=600):
-    """Neuester Stand auf GitHub + Liste der neuen Aenderungen."""
+    """Neueste veroeffentlichte Version + Aenderungen aller neueren Versionen."""
     now = time.time()
     if _cache["data"] and now - _cache["t"] < max_age:
         return _cache["data"]
     cur = installed()
     try:
-        c = _get_json(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}")
-        latest = {"sha": c["sha"], "date": c["commit"]["committer"]["date"],
-                  "message": c["commit"]["message"].split("\n")[0]}
-        changes, ahead = [], None
-        if cur["sha"] and cur["sha"] != latest["sha"]:
-            try:
-                cmp = _get_json(f"https://api.github.com/repos/{REPO}/compare/{cur['sha']}...{latest['sha']}")
-                ahead = cmp.get("ahead_by")
-                changes = [x["commit"]["message"].split("\n")[0] for x in cmp.get("commits", [])][::-1][:15]
-            except Exception:
-                pass
-        data = {"ok": True, "repo": REPO, "installed": cur, "latest": latest,
-                "available": cur["sha"] != latest["sha"], "ahead": ahead, "changes": changes}
+        rel = _get_json(f"https://api.github.com/repos/{REPO}/releases?per_page=30")
+        releases = []
+        for r in rel:
+            v = str(r.get("tag_name", "")).lstrip("vV")
+            if r.get("draft") or r.get("prerelease") or not vtuple(v):
+                continue
+            releases.append({"version": v, "tag": r["tag_name"], "date": r.get("published_at") or "",
+                             "notes": (r.get("body") or "").strip()[:3000]})
+        releases.sort(key=lambda x: vtuple(x["version"]), reverse=True)
+        mine = vtuple(cur["version"])
+        newer = [r for r in releases if vtuple(r["version"]) > mine]
+        _cache["releases"] = {r["version"]: r["tag"] for r in releases}
+        data = {"ok": True, "repo": REPO, "installed": cur,
+                "latest": ({k: releases[0][k] for k in ("version", "date")} if releases else None),
+                "available": bool(newer), "changes": [{k: r[k] for k in ("version", "date", "notes")} for r in newer[:10]]}
     except Exception as e:
         data = {"ok": False, "repo": REPO, "installed": cur, "error": type(e).__name__}
     _cache.update(t=now, data=data)
@@ -78,23 +89,30 @@ def check(max_age=600):
 
 
 def _wanted(rel):
-    """Nur Programmdateien ersetzen: *.py, *.sh, READMEs, LICENSE und www/."""
+    """Nur Programmdateien ersetzen: *.py, *.sh, READMEs, LICENSE, VERSION, CHANGELOG und www/."""
     if rel.startswith("www/"):
         return True
     if "/" in rel:
         return False
-    return rel.endswith((".py", ".sh")) or rel.startswith("README") or rel == "LICENSE"
+    return (rel.endswith((".py", ".sh")) or rel.startswith(("README", "CHANGELOG"))
+            or rel in ("LICENSE", "VERSION"))
 
 
-def apply(sha, ui=None):
-    """Laedt den Stand `sha` und installiert ihn (vorher automatisches Backup).
+def apply(version, ui=None):
+    """Laedt Release `version` (z. B. "26.2") und installiert es (vorher automatisches Backup).
     Gibt zurueck, ob der Browser neu starten muss."""
-    if not (isinstance(sha, str) and len(sha) == 40 and all(ch in "0123456789abcdef" for ch in sha)):
+    version = str(version or "").lstrip("vV")
+    if not vtuple(version):
         raise UpdateError("bad version")
     if not _lock.acquire(blocking=False):
         raise UpdateError("busy")
     try:
-        req = urllib.request.Request(f"https://codeload.github.com/{REPO}/tar.gz/{sha}", headers=UA)
+        if version not in _cache["releases"]:
+            check(max_age=0)
+        tag = _cache["releases"].get(version)
+        if not tag:
+            raise UpdateError("unknown version")
+        req = urllib.request.Request(f"https://codeload.github.com/{REPO}/tar.gz/refs/tags/{tag}", headers=UA)
         with urllib.request.urlopen(req, timeout=60) as r:
             blob = r.read(MAX_SIZE + 1)
         if len(blob) > MAX_SIZE:
@@ -116,7 +134,7 @@ def apply(sha, ui=None):
                     with tar.extractfile(m) as src, open(dst, "wb") as out:
                         shutil.copyfileobj(src, out)
                     files.append(rel)
-            need = {"server.py", "settings.py", "browser.py", "kiosk.sh", "www/index.html"}
+            need = {"server.py", "settings.py", "browser.py", "kiosk.sh", "www/index.html", "VERSION"}
             if not need.issubset(files):
                 raise UpdateError("incomplete")
             for rel in files:                       # kaputte Python-Datei = Abbruch, alte Version bleibt
@@ -146,11 +164,10 @@ def apply(sha, ui=None):
         finally:
             shutil.rmtree(stage, ignore_errors=True)
 
-        latest = (_cache["data"] or {}).get("latest") or {}
-        tmp = VERSION_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"sha": sha, "date": latest.get("date", "") if latest.get("sha") == sha else ""}, f)
-        os.replace(tmp, VERSION_FILE)
+        try:                                        # Altlast der ersten Update-Version (Commit-Kennung)
+            os.remove(os.path.join(DIR, "version.json"))
+        except OSError:
+            pass
         _cache.update(t=0, data=None)
         return {"ok": True, "browser": browser_changed, "backup": bid}
     finally:

@@ -2,8 +2,8 @@
 
 Ein Backup ist ein Ordner unter backups/ (nur fuer den eigenen Benutzer lesbar, weil settings.json
 Passwoerter enthaelt):  backups/2026-12-13_14-05-00_update/
-    files/      Programmdateien (*.py, *.sh, www/ ...)
-    settings.json, version.json
+    files/      Programmdateien (*.py, *.sh, VERSION, www/ ...)
+    settings.json
     ui.json     Design und Kachel-Anordnung aus dem Browser (localStorage)
     meta.json   Zeitpunkt, Anlass, Version
 Vor jedem Update wird automatisch eins angelegt. Die letzten KEEP Backups bleiben erhalten.
@@ -27,7 +27,8 @@ def program_files(base=DIR):
     out = []
     for name in sorted(os.listdir(base)):
         p = os.path.join(base, name)
-        if os.path.isfile(p) and (name.endswith((".py", ".sh")) or name.startswith("README") or name == "LICENSE"):
+        if os.path.isfile(p) and (name.endswith((".py", ".sh")) or name.startswith(("README", "CHANGELOG"))
+                                  or name in ("LICENSE", "VERSION")):
             out.append(name)
     www = os.path.join(base, "www")
     for root, _dirs, files in os.walk(www):
@@ -65,17 +66,16 @@ def create(reason="manual", ui=None):
         try:
             for rel in program_files():
                 _copy(os.path.join(DIR, rel), os.path.join(tmp, "files", rel), 0o600)
-            for name in ("settings.json", "version.json"):
-                if os.path.isfile(os.path.join(DIR, name)):
-                    _copy(os.path.join(DIR, name), os.path.join(tmp, name), 0o600)
+            if os.path.isfile(os.path.join(DIR, "settings.json")):
+                _copy(os.path.join(DIR, "settings.json"), os.path.join(tmp, "settings.json"), 0o600)
             ver = ""
             try:
-                with open(os.path.join(DIR, "version.json"), encoding="utf-8") as f:
-                    ver = str(json.load(f).get("sha", ""))
-            except (OSError, ValueError):
+                with open(os.path.join(DIR, "VERSION"), encoding="utf-8") as f:
+                    ver = f.read().strip()[:12]
+            except OSError:
                 pass
             for name, data in (("ui.json", _clean_ui(ui)),
-                               ("meta.json", {"created": int(time.time()), "reason": reason, "sha": ver})):
+                               ("meta.json", {"created": int(time.time()), "reason": reason, "version": ver})):
                 fd = os.open(os.path.join(tmp, name), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False)
@@ -102,7 +102,8 @@ def list_backups():
         except (OSError, ValueError):
             continue
         out.append({"id": name, "created": int(m.get("created", 0)), "reason": m.get("reason", "manual"),
-                    "sha": str(m.get("sha", ""))[:7], "settings": os.path.isfile(os.path.join(p, "settings.json"))})
+                    "version": str(m.get("version", ""))[:12],
+                    "settings": os.path.isfile(os.path.join(p, "settings.json"))})
     out.sort(key=lambda b: (b["created"], b["id"]), reverse=True)
     return out
 
@@ -128,11 +129,15 @@ def restore(bid):
             base = os.path.basename(rel)
             exe = base.endswith(".sh") or base in ("server.py", "browser.py")
             _copy(a, b, 0o755 if exe else 0o644)
-        for name in ("settings.json", "version.json"):
-            if os.path.isfile(os.path.join(src, name)):
-                _copy(os.path.join(src, name), os.path.join(DIR, name), 0o600 if name == "settings.json" else 0o644)
-            elif name == "version.json" and os.path.isfile(os.path.join(DIR, name)):
-                os.remove(os.path.join(DIR, name))      # Version des Backups unbekannt -> nicht die neue behaupten
+        if os.path.isfile(os.path.join(src, "settings.json")):
+            _copy(os.path.join(src, "settings.json"), os.path.join(DIR, "settings.json"), 0o600)
+        if not os.path.isfile(os.path.join(files, "VERSION")):
+            # Backup aus der Zeit vor den Versionsnummern -> Version unbekannt statt die neue zu behaupten
+            for name in ("VERSION", "version.json"):
+                try:
+                    os.remove(os.path.join(DIR, name))
+                except OSError:
+                    pass
         try:
             with open(os.path.join(src, "ui.json"), encoding="utf-8") as f:
                 ui = _clean_ui(json.load(f))
