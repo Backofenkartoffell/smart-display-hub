@@ -919,32 +919,62 @@ const store = {
   set(v) { try { localStorage.setItem("design", JSON.stringify(v)); } catch (e) {} },
 };
 const DESIGN = Object.assign({ theme: "dark", accent: "#4fa3ff", autoOled: false, clock: "digital", scale: 100, seconds: true, bold: false }, store.get());
+if (DEMO && +QS.get("scale")) DESIGN.scale = +QS.get("scale");       // nur fuer Screenshots/Tests
 const SCALES = [80, 90, 100, 110, 120, 130];
 /* Skalierung: ausgelegt auf 1024 x 600. Groessere/kleinere Bildschirme werden automatisch angepasst,
    die Einstellung "Skalierung" kommt obendrauf. Alle Seiten (auch OBS, Einstellungen, Tastatur) skalieren mit. */
 const BASE_W = 1024, BASE_H = 600;
-let SCALE = 1;
+let SCALE = 1, GRID_SCALE = 1;
 /* Ortsname im Wetter-Kopf darf nicht unter die Tabs laufen (Tab-Breite haengt von Sprache/Schrift ab) */
 function fitPlace() {
-  const tabs = document.querySelector("#multi .tabs"), wp = $("w-place");
-  if (tabs && wp && tabs.offsetWidth) wp.style.maxWidth = Math.max(60, tabs.offsetLeft - wp.offsetLeft - 10) + "px";
+  const tabs = document.querySelector("#multi .tabs"), wp = $("w-place"), now = document.querySelector("#weather-view .w-now");
+  if (!tabs || !wp || !tabs.offsetWidth) return;
+  wp.style.maxWidth = Math.max(60, tabs.offsetLeft - wp.offsetLeft - 10) + "px";
+  // Ragt die aktuelle Anzeige (Temperatur, Beschreibung) unter die Tabs, rutscht sie darunter
+  wp.style.minHeight = "";
+  if (!now || !now.offsetParent) return;
+  const tb = tabs.getBoundingClientRect(), r = [...now.querySelectorAll(".w-icon, .w-temp, .w-desc, .w-meta")]
+    .map(e => { const range = document.createRange(); range.selectNodeContents(e); return range.getBoundingClientRect(); });
+  if (r.some(b => b.width && b.right > tb.left - 4 && b.top < tb.bottom + 2)) {
+    const z = parseFloat($("multi").style.zoom) || 1, k = GRID_SCALE * z;
+    wp.style.minHeight = ((tb.bottom - wp.getBoundingClientRect().top) / k + 6) + "px";
+  }
 }
+/* Startseite: das Raster wird nur an den Bildschirm angepasst; die Einstellung "Skalierung" wirkt
+   pro Kachel (CSS zoom) - aber nur so weit, wie der Inhalt hineinpasst. Abgeschnitten wird nichts:
+   eine zu volle Kachel wird automatisch wieder kleiner (bis 100 %). Uebrige Seiten skalieren normal. */
 function applyScale() {
   const auto = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
   const s = SCALE = auto * DESIGN.scale / 100;
-  const w = `${window.innerWidth / s}px`, h = `${window.innerHeight / s}px`;
-  [document.querySelector(".grid"), $("obs"), $("settings"), $("night")].forEach(el => {
-    el.style.transform = s === 1 ? "" : `scale(${s})`;
+  GRID_SCALE = auto;
+  [[document.querySelector(".grid"), auto], [$("obs"), s], [$("settings"), s], [$("night"), s]].forEach(([el, f]) => {
+    el.style.transform = f === 1 ? "" : `scale(${f})`;
     el.style.transformOrigin = "0 0";
-    el.style.width = w; el.style.height = h;
+    el.style.width = `${window.innerWidth / f}px`; el.style.height = `${window.innerHeight / f}px`;
     if (el !== document.querySelector(".grid")) { el.style.right = "auto"; el.style.bottom = "auto"; }
   });
+  const w = `${window.innerWidth / s}px`;
   const k = $("osk");
   k.style.transform = s === 1 ? "" : `scale(${s})`;
   k.style.transformOrigin = "0 100%";
   k.style.width = w; k.style.right = "auto";
-  fitPlace();
+  fitTiles();
 }
+const tileOver = c => c.scrollHeight > c.clientHeight + 2 || c.scrollWidth > c.clientWidth + 2;
+function fitTile(c, grow) {
+  const target = DESIGN.scale / 100;
+  let z = grow ? target : Math.min(target, parseFloat(c.style.zoom) || target);
+  c.style.zoom = z;
+  if (c.id === "multi") fitPlace();
+  while (z > 1 && tileOver(c)) { z = Math.max(1, Math.round((z - 0.05) * 100) / 100); c.style.zoom = z; if (c.id === "multi") fitPlace(); }
+}
+function fitTiles() {
+  ["topbar", "clock", "multi", "cal"].forEach(id => $(id) && fitTile($(id), true));
+}
+let fitT = null;
+const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitTiles, 60); };
+// Inhalte koennen nachtraeglich wachsen (Daten, Gerate): regelmaessig nur verkleinern, falls noetig
+setInterval(() => ["clock", "multi", "cal"].forEach(id => { const c = $(id); if (c && tileOver(c)) fitTile(c, false); }), 4000);
 window.addEventListener("resize", applyScale);
 function applyDesign() {
   const h = new Date().getHours();
@@ -1066,6 +1096,7 @@ document.querySelectorAll("#multi .tab").forEach(b => b.addEventListener("click"
   ["weather-view", "timer-view", "sys-view", "pc-view"].forEach(v => $(v).style.display = v === b.dataset.v ? "flex" : "none");
   if (b.dataset.v === "sys-view") loadStats();
   if (b.dataset.v === "pc-view") loadPc();
+  fitSoon();
 }));
 
 /* ---------- Wetter (Open-Meteo, kein API-Key) ---------- */
@@ -1107,6 +1138,7 @@ function wRender(j, stale) {
       `<div class="n">💧${j.daily.precipitation_probability_max[i] ?? 0}%</div></div>`;
   }).join("");
   $("w-days").style.gridTemplateColumns = `repeat(${Math.max(idx.length, 1)}, 1fr)`;
+  fitSoon();
 }
 async function loadWeather() {
   clearTimeout(wTimer);
@@ -1228,6 +1260,7 @@ document.querySelectorAll(".rtab").forEach(b => b.addEventListener("click", () =
   document.querySelectorAll(".rtab").forEach(x => x.classList.toggle("on", x === b));
   ["cal-view", "home-view"].forEach(v => $(v).style.display = v === b.dataset.r ? "flex" : "none");
   if (b.dataset.r === "home-view") loadHome();
+  fitSoon();
 }));
 
 /* ---------- Zuhause (Homebridge) ---------- */
@@ -1720,7 +1753,7 @@ function applyLayout() {
     el.classList.toggle("small", i < 2);
   });
   document.querySelectorAll("[data-big]").forEach(b => b.classList.toggle("on", b.dataset.big === LAY.big));
-  fitPlace();
+  fitSoon();
 }
 function saveLayout() { try { localStorage.setItem("layout", JSON.stringify(LAY)); } catch (e) {} applyLayout(); }
 document.querySelectorAll("[data-big]").forEach(b => b.addEventListener("click", () => { LAY.big = b.dataset.big; saveLayout(); }));
@@ -1772,7 +1805,7 @@ document.addEventListener("pointermove", e => {
     if (Date.now() - layDrag.t < DRAG_DELAY) { layDrag.x = e.clientX; layDrag.y = e.clientY; layDrag.t = Date.now(); return; }
     layDrag.moved = true; layDrag.x = e.clientX - dx; layDrag.y = e.clientY - dy;
   }
-  const s = SCALE;
+  const s = GRID_SCALE * (parseFloat(layDrag.c.style.zoom) || 1);
   layDrag.c.classList.add("drag");
   layDrag.c.style.transform = `translate(${dx / s}px, ${dy / s}px)`;
   const t = layAt(e.clientX, e.clientY, layDrag.c);
@@ -1791,8 +1824,8 @@ function layEnd(e, cancel) {
 document.addEventListener("pointerup", e => layEnd(e));
 document.addEventListener("pointercancel", e => layEnd(e, true));
 applyLayout();
-if (document.fonts) document.fonts.ready.then(fitPlace);
-window.addEventListener("load", fitPlace);
+if (document.fonts) document.fonts.ready.then(fitTiles);
+window.addEventListener("load", fitTiles);
 
 /* ---------- Update & Backup ---------- */
 let updLatest = null;
