@@ -265,6 +265,15 @@
   .w-home { font-size: 16px; margin-top: 8px; }
   .w-home b { color: var(--accent); font-weight: inherit; }
   .w-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: auto; }
+  .w-stale { color: var(--warm); }
+  .w-off { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 0 16px; }
+  .w-off .i { font-size: 46px; line-height: 1; opacity: .85; }
+  .w-off .t { font-size: 20px; font-weight: 600; }
+  .w-off .s { font-size: 14px; color: var(--muted); max-width: 340px; }
+  .w-off .btn { margin-top: 6px; padding: 0 22px; height: 44px; font-size: 16px; }
+  #weather-view.offline .w-now, #weather-view.offline .w-home, #weather-view.offline .w-days { display: none; }
+  #weather-view.offline .w-off { display: flex; }
+  #weather-view.loading .w-now { visibility: hidden; }
   .w-day { background: var(--card2); border-radius: 10px; text-align: center; padding: 6px 2px; }
   .w-day .n { font-size: 13px; color: var(--muted); }
   .w-day .i { font-size: 26px; margin: 2px 0; }
@@ -382,10 +391,16 @@
       <button class="tab" data-v="sys-view">System</button>
       <button class="tab" data-v="pc-view">PC</button>
     </div>
-    <div id="weather-view" style="display:flex;flex-direction:column;height:100%">
+    <div id="weather-view" class="loading" style="display:flex;flex-direction:column;height:100%">
       <div class="label" id="w-place">Wetter</div>
+      <div class="w-off">
+        <div class="i">📡</div>
+        <div class="t">Keine Internetverbindung</div>
+        <div class="s">Das Wetter wird automatisch geladen, sobald das Gerät wieder online ist.</div>
+        <button class="btn" id="w-retry">↻ Erneut versuchen</button>
+      </div>
       <div class="w-now">
-        <div class="w-icon" id="w-icon">…</div>
+        <div class="w-icon" id="w-icon"></div>
         <div class="w-temp" id="w-temp">--°</div>
         <div>
           <div class="w-desc" id="w-desc">Lade Wetter…</div>
@@ -971,28 +986,59 @@ const WMO_EN = { 0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast
   81: "Rain showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm with hail",
   99: "Thunderstorm with hail" };
 const wmo = c => { const w = WMO[c] || ["❔", "–"]; return LANG === "en" ? [w[0], WMO_EN[c] || "–"] : w; };
+/* Wetter: das letzte erfolgreiche Ergebnis wird gespeichert. Ohne Internet bleibt es mit Hinweis
+   "offline · Stand hh:mm" stehen; gab es noch nie Daten, erscheint eine Offline-Ansicht. */
+let wTimer = null;
+function wRender(j, stale) {
+  const c = j.current, wv = $("weather-view");
+  wv.classList.remove("offline", "loading");
+  $("w-place").textContent = `${L("Wetter", "Weather")} · ${CFG.ortName}`;
+  $("w-icon").textContent = wmo(c.weather_code)[0];
+  $("w-temp").textContent = `${Math.round(c.temperature_2m)}°`;
+  $("w-desc").textContent = wmo(c.weather_code)[1];
+  const meta = `${L("Gefühlt", "Feels like")} ${Math.round(c.apparent_temperature)}° · ${c.relative_humidity_2m}% · Wind ${Math.round(c.wind_speed_10m)} km/h`;
+  $("w-meta").innerHTML = stale
+    ? `<span class="w-stale">⚠ ${L("offline · Stand", "offline · as of")} ${new Date(stale).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>`
+    : meta;
+  const today = new Date(), iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const idx = j.daily.time.map((t, i) => i).filter(i => j.daily.time[i] >= iso);   // alte Tage aus dem Speicher ausblenden
+  $("w-days").innerHTML = idx.map(i => {
+    const t = j.daily.time[i], d = new Date(t + "T12:00"), name = t === iso ? L("Heute", "Today") : WD[d.getDay()];
+    return `<div class="w-day"><div class="n">${name}</div><div class="i">${wmo(j.daily.weather_code[i])[0]}</div>` +
+      `<div class="t">${Math.round(j.daily.temperature_2m_max[i])}° <span>${Math.round(j.daily.temperature_2m_min[i])}°</span></div>` +
+      `<div class="n">💧${j.daily.precipitation_probability_max[i] ?? 0}%</div></div>`;
+  }).join("");
+  $("w-days").style.gridTemplateColumns = `repeat(${Math.max(idx.length, 1)}, 1fr)`;
+}
 async function loadWeather() {
+  clearTimeout(wTimer);
+  const key = `${CFG.lat},${CFG.lon}`;
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${CFG.lat}&longitude=${CFG.lon}` +
       `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`;
-    const r = await fetch(url); const j = await r.json(); const c = j.current;
-    $("w-place").textContent = `${L("Wetter", "Weather")} · ${CFG.ortName}`;
-    $("w-icon").textContent = wmo(c.weather_code)[0];
-    $("w-temp").textContent = `${Math.round(c.temperature_2m)}°`;
-    $("w-desc").textContent = wmo(c.weather_code)[1];
-    $("w-meta").textContent = `${L("Gefühlt", "Feels like")} ${Math.round(c.apparent_temperature)}° · ${c.relative_humidity_2m}% · Wind ${Math.round(c.wind_speed_10m)} km/h`;
-    $("w-days").innerHTML = j.daily.time.map((t, i) => {
-      const d = new Date(t + "T12:00"), name = i === 0 ? L("Heute", "Today") : WD[d.getDay()];
-      return `<div class="w-day"><div class="n">${name}</div><div class="i">${wmo(j.daily.weather_code[i])[0]}</div>` +
-        `<div class="t">${Math.round(j.daily.temperature_2m_max[i])}° <span>${Math.round(j.daily.temperature_2m_min[i])}°</span></div>` +
-        `<div class="n">💧${j.daily.precipitation_probability_max[i] ?? 0}%</div></div>`;
-    }).join("");
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (!j.current || !j.daily) throw new Error("data");
+    wRender(j, 0);
+    try { localStorage.setItem("weather", JSON.stringify({ key, at: Date.now(), j })); } catch (e) {}
+    wTimer = setTimeout(loadWeather, 15 * 60 * 1000);
   } catch (e) {
-    $("w-desc").textContent = "Kein Wetter (offline?)";
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem("weather")); } catch (e2) {}
+    if (cached && cached.key === key && Date.now() - cached.at < 3 * 86400000) wRender(cached.j, cached.at);
+    else {
+      $("weather-view").classList.remove("loading");
+      $("weather-view").classList.add("offline");
+      $("w-place").textContent = CFG.ortName ? `${L("Wetter", "Weather")} · ${CFG.ortName}` : L("Wetter", "Weather");
+    }
+    wTimer = setTimeout(loadWeather, 60 * 1000);                     // offline: jede Minute neu versuchen
   }
 }
-loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
+$("w-retry").addEventListener("click", () => { $("w-retry").textContent = L("↻ Versuche …", "↻ Trying …"); loadWeather().then(() => $("w-retry").textContent = L("↻ Erneut versuchen", "↻ Try again")); });
+window.addEventListener("online", () => loadWeather());
+loadWeather();
 
 // Raumklima aus Homebridge unter dem Wetter (Sensor-Name in config.js: homeClimate)
 async function loadHomeClimate() {
@@ -1784,7 +1830,9 @@ const EN_TXT = {
 "leer = PC-Tab aus": "empty = PC tab off",
 "●●●●●● gespeichert": "●●●●●● saved",
 "Passwort (falls in OBS gesetzt)": "Password (if set in OBS)",
-"Kein Wetter (offline?)": "No weather (offline?)",
+"Keine Internetverbindung": "No internet connection",
+"Das Wetter wird automatisch geladen, sobald das Gerät wieder online ist.": "The weather loads automatically as soon as this device is back online.",
+"↻ Erneut versuchen": "↻ Try again",
 "Homebridge ist noch nicht eingerichtet – ⚙ Einstellungen → Zuhause.": "Homebridge is not set up yet – ⚙ Settings → Home.",
 "Anmeldung bei Homebridge fehlgeschlagen – Benutzer/Passwort unter ⚙ Einstellungen → Zuhause prüfen.": "Homebridge login failed – check username/password under ⚙ Settings → Home.",
 "Homebridge ist gerade nicht erreichbar.": "Homebridge is not reachable right now.",
