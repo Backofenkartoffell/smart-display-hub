@@ -39,7 +39,14 @@ else
   echo "    Unknown package manager. Please install yourself / Bitte selbst installieren:"
   echo "    python3, PyGObject (python3-gi), GTK 3, WebKit2GTK 4.1, an emoji font, curl"
 fi
-if ! python3 -c "import gi; gi.require_version('WebKit2', '4.1')" 2>/dev/null; then
+# Python waehlen, das GTK/WebKit kennt: zuerst das System-Python (/usr/bin/python3), weil ein anderes
+# python3 im PATH (conda, pyenv, venv ...) die Systembibliotheken oft nicht hat.
+# Pick a Python that has GTK/WebKit: system Python first, since conda/pyenv/venv often lack them.
+PY=python3
+for p in /usr/bin/python3 /usr/local/bin/python3 "$(command -v python3)"; do
+  if [ -x "$p" ] && "$p" -c "import gi; gi.require_version('WebKit2', '4.1')" 2>/dev/null; then PY="$p"; break; fi
+done
+if ! "$PY" -c "import gi; gi.require_version('WebKit2', '4.1')" 2>/dev/null; then
   echo "    WARNING: WebKit2GTK 4.1 for Python not found - the full-screen browser will not start."
   echo "    WARNUNG: WebKit2GTK 4.1 fuer Python fehlt - der Vollbild-Browser startet nicht."
 fi
