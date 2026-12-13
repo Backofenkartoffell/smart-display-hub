@@ -406,6 +406,59 @@
   .lan-qr svg { width: 100%; height: 100%; display: block; }
   .lan-pin { font-size: 44px; font-weight: 700; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
   .lan-addr { font-size: 22px; font-weight: 600; margin: 6px 0; user-select: all; word-break: break-all; }
+  /* ---------- Handy-Ansicht (nur beim Aufruf aus dem Heimnetz auf kleinen Bildschirmen) ----------
+     Jedes Widget ist eine eigene Kachel untereinander; Auswahl und Reihenfolge unter "☰ Ansicht" (pro Handy gespeichert). */
+  html.mobile, html.mobile body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; }
+  body.mobile .grid { display: flex; flex-direction: column; width: 100% !important; height: auto !important; transform: none !important; padding: 10px; gap: 10px; }
+  body.mobile .grid > .card { zoom: 1 !important; }
+  body.mobile #multi, body.mobile #cal, body.mobile .hint { display: none !important; }
+  body.mobile #topbar { order: -1; padding: 6px 8px; }
+  body.mobile .mw-off { display: none !important; }
+  body.mobile #clock { padding: 18px 12px; }
+  body.mobile #clock #time { font-size: clamp(52px, 19vw, 112px); }
+  body.mobile #clock #time .sec { font-size: clamp(22px, 7vw, 44px); }
+  body.mobile #date { font-size: clamp(17px, 5vw, 24px); }
+  body.mobile #analog { width: min(60vw, 220px); height: min(60vw, 220px); }
+  body.mobile .mw > div { display: flex !important; flex-direction: column; height: auto !important; }
+  body.mobile #mw-weather { container-type: size; height: clamp(340px, 100vw, 460px); }
+  body.mobile #mw-weather > div { height: 100% !important; }
+  body.mobile #w-place { max-width: none !important; min-height: 0 !important; }
+  body.mobile #pc-name { max-width: none; }
+  body.mobile .bar-row { grid-template-columns: 82px 1fr 64px; font-size: 15px; }
+  body.mobile #sys-view, body.mobile #pc-view { gap: 10px; }
+  body.mobile #timer-disp { font-size: 56px; }
+  body.mobile .cal-grid { flex: none; grid-auto-rows: 42px; }
+  body.mobile .cal-head h2 { font-size: 21px; white-space: nowrap; }
+  body.mobile #cal-info { min-height: 40px; }
+  body.mobile #home-view { overflow: visible; }
+  body.mobile .tiles.big .tile { gap: 10px; padding: 10px 12px; }
+  body.mobile .tiles.big .nm { font-size: 18px; -webkit-line-clamp: 2; }
+  body.mobile .tiles.big .st { min-width: 0; }
+  body.mobile .tiles.big .ic { width: 32px; font-size: 28px; }
+  /* OBS bleibt eine eigene Seite (Knopf oben rechts), nur einspaltig */
+  body.mobile #obs .obs-body { grid-template-columns: 1fr; overflow-y: auto; align-content: start; }
+  body.mobile #obs .obs-body .card { flex: none; }
+  body.mobile #obs-scenes { grid-auto-rows: 60px; flex: none; }
+  body.mobile #obs-ctl { grid-template-rows: none; grid-auto-rows: 66px; flex: none; }
+  body.mobile .obs-b { font-size: 18px; }
+  body.mobile #obs-msg { padding: 10px 0; }
+  body.mobile .obs-head { gap: 8px; }
+  body.mobile .obs-head h2 { font-size: 20px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  body.mobile .obs-head .btn { white-space: nowrap; padding: 0 12px; flex: none; width: auto; min-width: 0; }
+  body.mobile .obs-head .pill { flex: none; font-size: 13px; white-space: nowrap; padding: 4px 8px; }
+  body.mobile #obs-open { height: 44px; font-size: 17px; }
+  body.mobile #night .t { font-size: 24vw; }
+  #mv-open { height: 44px; padding: 0 14px; border: 2px solid var(--faint); border-radius: 12px; background: var(--card2);
+    color: var(--text); font-size: 17px; font-family: inherit; }
+  #mview { position: fixed; inset: 0; z-index: 14; background: var(--bg); display: none; flex-direction: column; padding: 12px; gap: 10px; overflow-y: auto; }
+  #mview .mv-head { display: flex; align-items: center; gap: 10px; }
+  #mview h2 { flex: 1; font-size: 21px; font-weight: 500; }
+  #mview .dev .btn { height: 40px; min-width: 44px; }
+  #mview .dev.dis { opacity: .45; }
+  #mview .mv-sec { font-size: 18px; font-weight: 600; margin: 18px 0 10px; }
+  #mview .opt-row { grid-template-columns: 1fr 1fr; }
+  #mview .two-col { grid-template-columns: 1fr; gap: 0; }
+  #mview .acc-row { flex-wrap: wrap; }
   #night { position: fixed; inset: 0; background: #000; display: none; align-items: center; justify-content: center;
     flex-direction: column; z-index: 10; }
   #night .t { font-size: 160px; font-weight: 200; color: #5a2a2a; font-variant-numeric: tabular-nums; }
@@ -721,7 +774,7 @@
           <p class="help" data-en="In OBS: &lt;b&gt;Tools → WebSocket Server Settings&lt;/b&gt; → “Enable WebSocket server” → &lt;b&gt;Show Connect Info&lt;/b&gt;. Leave empty to keep the old password. Port 4455 must be allowed for this device in the Windows firewall.">In OBS: <b>Werkzeuge → WebSocket-Server-Einstellungen</b> → „WebSocket-Server aktivieren“ → <b>Verbindungsinformationen anzeigen</b>.
             Leer lassen = altes Passwort behalten. In der Windows-Firewall muss Port 4455 für dieses Gerät erlaubt sein.</p>
         </div>
-        <div class="in-row"><button class="btn wide" id="obs-save">💾 Speichern &amp; verbinden</button></div>
+        <div class="in-row"><button class="btn wide" id="obs-set-save">💾 Speichern &amp; verbinden</button></div>
         <div class="test-res" id="obs-res"></div>
         <div class="field" id="obs-sc-box" style="display:none">
           <div class="sub">Szenen auf der OBS-Seite</div>
@@ -900,7 +953,11 @@ const pad = n => String(n).padStart(2, "0");
 const CFG = window.DASH_CONFIG || { ortName: "Berlin", lat: 52.52, lon: 13.405 };
 /* Sprache: aus den Design-Einstellungen, sonst aus der Systemsprache */
 const QS = new URLSearchParams(location.search);
-const DEMO = QS.has("demo");          // ?demo = Beispieldaten (z. B. fuer Screenshots), ?lang=en|de
+const DEMO = QS.has("demo");
+// Handy-Ansicht: nur beim Aufruf aus dem Heimnetz und auf kleinen Bildschirmen (Handy, auch quer). ?mobile / ?desktop erzwingen.
+const MOBILE = QS.has("mobile") ? true : QS.has("desktop") ? false :
+  !!CFG.remote && Math.min(screen.width, screen.height) < 600;
+if (MOBILE) { document.documentElement.classList.add("mobile"); document.body.classList.add("mobile"); }          // ?demo = Beispieldaten (z. B. fuer Screenshots), ?lang=en|de
 const LANG = (() => {
   if (QS.get("lang") === "de" || QS.get("lang") === "en") return QS.get("lang");
   try { const d = JSON.parse(localStorage.getItem("design") || "{}"); if (d.lang === "de" || d.lang === "en") return d.lang; } catch (e) {}
@@ -1031,6 +1088,7 @@ const BASE_W = 1024, BASE_H = 600;
 let SCALE = 1, GRID_SCALE = 1;
 /* Ortsname im Wetter-Kopf darf nicht unter die Tabs laufen (Tab-Breite haengt von Sprache/Schrift ab) */
 function fitPlace() {
+  if (MOBILE) return;                     // Handy: Tabs stehen ueber dem Inhalt, nichts zu verschieben
   const tabs = document.querySelector("#multi .tabs"), wp = $("w-place"), now = document.querySelector("#weather-view .w-now");
   if (!tabs || !wp || !tabs.offsetWidth) return;
   wp.style.maxWidth = Math.max(60, tabs.offsetLeft - wp.offsetLeft - 10) + "px";
@@ -1048,6 +1106,13 @@ function fitPlace() {
    pro Kachel (CSS zoom) - aber nur so weit, wie der Inhalt hineinpasst. Abgeschnitten wird nichts:
    eine zu volle Kachel wird automatisch wieder kleiner (bis 100 %). Uebrige Seiten skalieren normal. */
 function applyScale() {
+  if (MOBILE) {
+    GRID_SCALE = SCALE = 1;
+    [$("obs"), $("settings"), $("night")].forEach(el => { el.style.transform = ""; el.style.width = ""; el.style.height = "";
+      el.style.right = ""; el.style.bottom = ""; });
+    $("osk").style.transform = ""; $("osk").style.width = "";
+    return;
+  }
   const auto = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
   const s = SCALE = auto * DESIGN.scale / 100;
   GRID_SCALE = auto;
@@ -1073,12 +1138,13 @@ function fitTile(c, grow) {
   while (z > 1 && tileOver(c)) { z = Math.max(1, Math.round((z - 0.05) * 100) / 100); c.style.zoom = z; if (c.id === "multi") fitPlace(); }
 }
 function fitTiles() {
+  if (MOBILE) return;
   ["topbar", "clock", "multi", "cal"].forEach(id => $(id) && fitTile($(id), true));
 }
 let fitT = null;
 const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitTiles, 60); };
 // Inhalte koennen nachtraeglich wachsen (Daten, Gerate): regelmaessig nur verkleinern, falls noetig
-setInterval(() => ["clock", "multi", "cal"].forEach(id => { const c = $(id); if (c && tileOver(c)) fitTile(c, false); }), 4000);
+setInterval(() => !MOBILE && ["clock", "multi", "cal"].forEach(id => { const c = $(id); if (c && tileOver(c)) fitTile(c, false); }), 4000);
 window.addEventListener("resize", applyScale);
 function applyDesign() {
   const h = new Date().getHours();
@@ -1196,6 +1262,7 @@ resetCal(); renderCal();
 
 /* ---------- Tabs ---------- */
 document.querySelectorAll("#multi .tab").forEach(b => b.addEventListener("click", () => {
+  if (MOBILE) return;                     // Handy: jede Ansicht ist eine eigene Kachel
   document.querySelectorAll("#multi .tab").forEach(x => x.classList.toggle("on", x === b));
   ["weather-view", "timer-view", "sys-view", "pc-view"].forEach(v => $(v).style.display = v === b.dataset.v ? "flex" : "none");
   if (b.dataset.v === "sys-view") loadStats();
@@ -1363,6 +1430,7 @@ setInterval(() => { if ($("pc-view").style.display === "flex") loadPc(); }, 3000
 
 /* ---------- Rechte Kachel: Kalender / Zuhause ---------- */
 document.querySelectorAll(".rtab").forEach(b => b.addEventListener("click", () => {
+  if (MOBILE) return;
   document.querySelectorAll(".rtab").forEach(x => x.classList.toggle("on", x === b));
   ["cal-view", "home-view"].forEach(v => $(v).style.display = v === b.dataset.r ? "flex" : "none");
   if (b.dataset.r === "home-view") loadHome();
@@ -1490,7 +1558,7 @@ setInterval(() => { const n = new Date(); if (n.getHours() === 4 && n.getMinutes
 
 /* ---------- OBS-Steuerung (obs-websocket v5, in OBS 28+ eingebaut) ---------- */
 const obs = { ws: null, ok: false, err: "", n: 0, pend: {}, scenes: [], cur: "", rec: false, recMs: 0, recAt: 0,
-  rb: false, rbNa: false, saved: 0, retry: null };
+  rb: false, rbNa: false, saved: 0, saveErr: 0, retry: null };
 const obsVisible = () => $("obs").style.display === "flex";
 const fmtDur = ms => { const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
 
@@ -1620,10 +1688,10 @@ function obsCtl() {
   rb.innerHTML = obs.rbNa ? `Replaypuffer<span class="sm">in OBS nicht aktiviert</span>`
     : obs.rb ? "Replaypuffer stoppen" : "Replaypuffer starten";
 
-  const sv = $("obs-save"), justSaved = Date.now() - obs.saved < 2000;
+  const sv = $("obs-save"), justSaved = Date.now() - obs.saved < 2000, failed = Date.now() - obs.saveErr < 3000;
   sv.disabled = !obs.ok || !obs.rb;
   sv.classList.toggle("ok", justSaved);
-  sv.innerHTML = justSaved ? "✓ Gespeichert" : "⬇ Replay speichern";
+  sv.innerHTML = justSaved ? "✓ Gespeichert" : failed ? `⚠ ${L("Nicht gespeichert", "Not saved")}` : "⬇ Replay speichern";
 }
 
 $("obs-scenes").addEventListener("click", e => {
@@ -1634,7 +1702,8 @@ $("obs-scenes").addEventListener("click", e => {
 });
 $("obs-rec").onclick = () => obsReq("ToggleRecord").catch(() => {});
 $("obs-rb").onclick = () => obsReq("ToggleReplayBuffer").catch(() => {});
-$("obs-save").onclick = () => obsReq("SaveReplayBuffer").then(() => { obs.saved = Date.now(); obsCtl(); }).catch(() => {});
+$("obs-save").onclick = () => obsReq("SaveReplayBuffer").then(() => { obs.saved = Date.now(); obsCtl(); setTimeout(obsCtl, 2100); })
+  .catch(() => { obs.saveErr = Date.now(); obsCtl(); setTimeout(obsCtl, 3100); obsLoad(); });
 $("obs-open").addEventListener("click", e => {
   e.stopPropagation();
   $("obs").style.display = "flex";
@@ -1779,7 +1848,7 @@ function obsReconnect() {
   obs.ws = null; obs.ok = false; obs.err = ""; clearTimeout(obs.retry);
   obsConnect();
 }
-$("obs-save").onclick = async () => {
+$("obs-set-save").onclick = async () => {
   oskHide();
   const host = $("obs-host").value.trim();
   try {
@@ -1902,6 +1971,82 @@ $("lan-unpair").onclick = async () => {
   lanPairShow(await postJson("/api/lan/unpair", {}).catch(() => ({})));
 };
 
+/* ---------- Handy: Widgets einzeln, Auswahl + Reihenfolge pro Geraet (localStorage) ---------- */
+const MW = {
+  clock: ["🕒", "Uhr", "Clock"], weather: ["⛅", "Wetter", "Weather"], home: ["🏠", "Zuhause", "Home"],
+  cal: ["📅", "Kalender", "Calendar"], sys: ["📊", "System", "System"],
+  timer: ["⏱️", "Timer", "Timer"], pc: ["🖥️", "PC", "PC"] };
+const MW_DEF = [["clock", 1], ["weather", 1], ["home", 1], ["cal", 1], ["sys", 0], ["timer", 0], ["pc", 0]];
+let MWL = (() => {
+  try {
+    const l = JSON.parse(localStorage.getItem("mobileWidgets"));
+    if (Array.isArray(l)) {
+      const ok = l.filter(x => Array.isArray(x) && MW[x[0]]);
+      MW_DEF.forEach(d => { if (!ok.some(x => x[0] === d[0])) ok.push([...d]); });   // neue Widgets ergaenzen
+      return ok;
+    }
+  } catch (e) {}
+  return MW_DEF.map(d => [...d]);
+})();
+const mwAllowed = () => true;
+function mwApply() {
+  MWL.forEach(([id, on], i) => {
+    const el = id === "clock" ? $("clock") : $("mw-" + id);
+    if (!el) return;
+    el.style.order = i;
+    el.classList.toggle("mw-off", !on || !mwAllowed(id));
+  });
+  if (MWL.some(([id, on]) => id === "sys" && on)) loadStats();
+  if (MWL.some(([id, on]) => id === "pc" && on)) loadPc();
+  if (MWL.some(([id, on]) => id === "home" && on)) loadHome();
+}
+function mwSave() { try { localStorage.setItem("mobileWidgets", JSON.stringify(MWL)); } catch (e) {} mwApply(); mwRender(); }
+function mwRender() {
+  $("mv-list").innerHTML = MWL.map(([id, on], i) => {
+    const [ic, de, en] = MW[id], allowed = mwAllowed(id);
+    return `<div class="dev${on && allowed ? " on" : ""}${allowed ? "" : " dis"}" data-mw="${id}"><span class="chk">${on && allowed ? "✓" : ""}</span>
+      <span class="ic">${ic}</span><span class="nm">${L(de, en)}${allowed ? "" : `<small style="display:block;font-size:13px;color:var(--muted)">${L("Steuern nicht erlaubt", "Control not allowed")}</small>`}</span>
+      <button class="btn" data-mv="-1"${i === 0 ? " disabled" : ""}>▲</button><button class="btn" data-mv="1"${i === MWL.length - 1 ? " disabled" : ""}>▼</button></div>`;
+  }).join("");
+}
+function mobileSetup() {
+  const grid = document.querySelector(".grid");
+  const card = (id, ...kids) => { const c = document.createElement("section"); c.className = "card mw"; c.id = "mw-" + id;
+    kids.forEach(k => c.appendChild(k)); grid.appendChild(c); return c; };
+  card("weather", $("weather-view")); card("timer", $("timer-view")); card("sys", $("sys-view")); card("pc", $("pc-view"));
+  card("cal", $("cal-view"));
+  // Aktualisierung von System/PC prueft die Inline-Anzeige -> alle Ansichten fest sichtbar
+  ["weather-view", "timer-view", "sys-view", "pc-view", "cal-view", "home-view"].forEach(v => $(v).style.display = "flex");
+  const hl = document.createElement("div"); hl.className = "label"; hl.textContent = L("Zuhause", "Home");
+  card("home", hl, $("home-view"));
+  // Ansicht-Knopf oben + Auswahlseite
+  const bt = document.createElement("button"); bt.id = "mv-open"; bt.textContent = L("☰ Ansicht", "☰ View");
+  $("topbar").insertBefore(bt, $("topbar").firstChild);
+  const pg = document.createElement("div"); pg.id = "mview";
+  pg.innerHTML = `<div class="mv-head"><h2>${L("Was soll angezeigt werden?", "What should be shown?")}</h2>
+    <button class="btn" id="mv-done">✓ ${L("Fertig", "Done")}</button></div>
+    <p class="help">${L("Antippen = an/aus, ▲▼ = Reihenfolge. Gilt nur für dieses Gerät.", "Tap = on/off, ▲▼ = order. Applies to this device only.")}</p>
+    <div id="mv-list"></div>
+    <div class="mv-sec">🎨 Design</div>
+    <p class="help">${L("Gilt nur für dieses Gerät.", "Applies to this device only.")}</p>
+    <div id="mv-design"></div>`;
+  document.body.appendChild(pg);
+  // Design-Einstellungen (ohne Skalierung) hierher verschieben - Knoepfe behalten ihre Funktion
+  const scaleField = $("scale-row").closest(".field");
+  [...$("sec-design").children].filter(c => c !== scaleField).forEach(c => $("mv-design").appendChild(c));
+  bt.onclick = () => { mwRender(); pg.style.display = "flex"; };
+  $("mv-done").onclick = () => { pg.style.display = "none"; };
+  $("mv-list").addEventListener("click", e => {
+    const row = e.target.closest("[data-mw]"); if (!row) return;
+    const i = MWL.findIndex(x => x[0] === row.dataset.mw), mv = e.target.closest("[data-mv]");
+    if (mv) { const j = i + +mv.dataset.mv; if (j >= 0 && j < MWL.length) [MWL[i], MWL[j]] = [MWL[j], MWL[i]]; }
+    else if (mwAllowed(MWL[i][0])) MWL[i][1] = MWL[i][1] ? 0 : 1;
+    mwSave();
+  });
+  mwApply();
+}
+if (MOBILE) mobileSetup();
+
 /* ---------- QR-Code (Byte-Modus, Fehlerkorrektur M, Version 1–10), ohne Bibliothek ---------- */
 function qrSvg(text) {
   const data = Array.from(new TextEncoder().encode(text));
@@ -2021,7 +2166,7 @@ function applyLayout() {
     const el = $(id);
     el.style.gridColumn = String(i < 2 ? small : big);
     el.style.gridRow = i === 0 ? "2" : i === 1 ? "3" : "2 / span 2";
-    el.classList.toggle("small", i < 2);
+    el.classList.toggle("small", i < 2 && !MOBILE);
   });
   document.querySelectorAll("[data-big]").forEach(b => b.classList.toggle("on", b.dataset.big === LAY.big));
   fitSoon();

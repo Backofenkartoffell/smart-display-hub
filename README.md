@@ -112,6 +112,8 @@ there and says so.
   PIN. A PIN is valid for 5 minutes and one device, 5 wrong tries lock it for a minute. The browser keeps the pairing for a
   year (HttpOnly cookie); only a hash of it is stored on the device (`lan_pairs.json`). **Remove all** logs every device out.
 - **View only** (default) or **Allow** switching devices and OBS from paired devices.
+- **Phones** get their own view automatically: widgets stacked for scrolling. Under **☰ View** each phone chooses which
+  widgets it shows, their order and its own design; OBS stays a separate page. `?mobile` / `?desktop` force a view.
 - Settings, updates, backups and time can never be changed from the network – only on the device itself.
 - Plain HTTP: meant for your own home network, not for the internet. Don't forward the port on your router.
 

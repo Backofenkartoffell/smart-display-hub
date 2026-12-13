@@ -89,6 +89,9 @@ das Dashboard dort nicht und zeigt einen Hinweis.
   behält die Kopplung ein Jahr (HttpOnly-Cookie); auf dem Gerät liegt nur ein Hash davon (`lan_pairs.json`).
   **Alle entfernen** meldet alle Geräte ab.
 - **Nur ansehen** (Standard) oder **Erlauben**, dass gekoppelte Geräte Geräte schalten und OBS steuern.
+- **Handys** bekommen automatisch eine eigene Ansicht: Widgets untereinander zum Scrollen. Unter **☰ Ansicht** wählt jedes
+  Handy, welche Widgets es zeigt, die Reihenfolge und sein eigenes Design; OBS bleibt eine eigene Seite.
+  `?mobile` / `?desktop` erzwingen eine Ansicht.
 - Einstellungen, Updates, Backups und Uhrzeit lassen sich aus dem Netzwerk nie ändern – nur am Gerät selbst.
 - Einfaches HTTP: gedacht fürs eigene Heimnetz, nicht fürs Internet. Den Port nicht im Router freigeben.
 

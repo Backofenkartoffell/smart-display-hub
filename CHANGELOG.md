@@ -9,6 +9,20 @@ Versionen heißen **Jahr.Nummer**: 26.1 ist die erste Version 2026, 26.2 die zwe
 bekommen eine dritte Zahl (26.2.1). Updates erscheinen als GitHub-Releases und lassen sich am Gerät unter
 **⚙ → 🔄 Update** installieren.
 
+## 26.3 – 2026-12-13
+
+### Deutsch
+- Behoben: **„Replay speichern“** im OBS-Tab hat nichts gespeichert (der Knopf war doppelt belegt und hat stattdessen die OBS-Einstellungen neu gespeichert). Fehler zeigt der Knopf jetzt an.
+- Neu: **Handy-Ansicht** beim Aufruf aus dem Heimnetz – wird automatisch erkannt, Widgets untereinander zum Scrollen.
+- Unter **☰ Ansicht** pro Handy auswählen, welche Widgets angezeigt werden (Uhr, Wetter, Zuhause, Kalender, System, Timer, PC) und in welcher Reihenfolge, dazu Design (Farbschema, Akzentfarbe, Uhr, Schrift, Sprache).
+- OBS bleibt auf dem Handy eine eigene Seite (🎬 OBS oben rechts).
+
+### English
+- Fixed: **"Save replay"** in the OBS tab saved nothing (the button was wired twice and re-saved the OBS settings instead). The button now shows errors.
+- New: **phone view** for home network access – detected automatically, widgets stacked for scrolling.
+- Under **☰ View**, choose per phone which widgets are shown (clock, weather, home, calendar, system, timer, PC) and in which order, plus design (color scheme, accent, clock, font, language).
+- On phones OBS stays a separate page (🎬 OBS top right).
+
 ## 26.2 – 2026-12-13
 
 ### Deutsch
