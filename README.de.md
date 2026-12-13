@@ -63,6 +63,7 @@ Beim Antippen eines Eingabefelds erscheint eine Bildschirmtastatur.
 | 🎬 OBS      | IP des PCs, Port 4455 und Passwort aus OBS → Werkzeuge → WebSocket-Server-Einstellungen, danach die angezeigten Szenen |
 | 🖥️ PC       | IP des PCs, auf dem LibreHardwareMonitor mit „Remote Web Server“ läuft (Port 8085) |
 | 🕒 Uhrzeit  | Systemzeit, Zeitzone, automatische Zeit an/aus, Zeit aus dem Internet, manuell stellen |
+| 🌐 Netzwerk | Zugriff aus dem Heimnetz an/aus, Geräte koppeln (QR-Code/PIN), ansehen oder steuern |
 | 🔄 Update   | Nach Updates suchen und installieren, Backups erstellen und wiederherstellen      |
 
 Alle Einstellungen liegen in `~/dashboard/settings.json`. Nur der Benutzer kann die Datei lesen.
@@ -75,6 +76,21 @@ einschalten, die Zeit einmalig von einem Webserver holen (hilft, wenn Zeitserver
 Hand stellen oder die Zeitzone ändern (suchen oder mit einem Tipp die Zeitzone des Wetter-Orts übernehmen). Das Stellen
 läuft über `timedatectl` und braucht Admin-Rechte ohne Passwortabfrage – bei Raspberry Pi OS ist das Standard. Auf
 anderen Systemen z. B. per sudoers-Regel für `timedatectl` freigeben, sonst zeigt die Seite einen Hinweis.
+
+### Zugriff aus dem Heimnetz
+
+Standardmäßig aus. Unter **⚙ → 🌐 Netzwerk** lässt sich das Dashboard für Handys, Tablets und PCs im Heimnetz
+freigeben, auf einem eigenen Port (Standard `http://<Geräte-IP>:8091`). Es teilt sich nie einen Port mit anderen
+Web-Oberflächen auf dem Gerät (Homebridge, OBS …): Bekannte Ports werden abgelehnt, und ist der Port schon belegt, startet
+das Dashboard dort nicht und zeigt einen Hinweis.
+
+- **Koppeln**: **📱 Gerät koppeln** antippen und den QR-Code mit der Handykamera scannen oder die Adresse öffnen und den
+  6-stelligen PIN eingeben. Ein PIN gilt 5 Minuten und für ein Gerät, nach 5 Fehlversuchen ist eine Minute Pause. Der Browser
+  behält die Kopplung ein Jahr (HttpOnly-Cookie); auf dem Gerät liegt nur ein Hash davon (`lan_pairs.json`).
+  **Alle entfernen** meldet alle Geräte ab.
+- **Nur ansehen** (Standard) oder **Erlauben**, dass gekoppelte Geräte Geräte schalten und OBS steuern.
+- Einstellungen, Updates, Backups und Uhrzeit lassen sich aus dem Netzwerk nie ändern – nur am Gerät selbst.
+- Einfaches HTTP: gedacht fürs eigene Heimnetz, nicht fürs Internet. Den Port nicht im Router freigeben.
 
 ### Updates und Backups
 
@@ -131,6 +147,7 @@ veröffentlichen; im Repository muss eine Datei `VERSION` mit derselben Nummer l
 | `VERSION`      | installierte Versionsnummer (z. B. 26.1)                       |
 | `backup.py`    | Backups erstellen, auflisten, wiederherstellen                 |
 | `timeset.py`   | Systemzeit und Zeitzone (timedatectl)                          |
+| `lanauth.py`   | Kopplung für den Heimnetz-Zugriff (PIN, Cookie)                |
 | `www/index.html` | die komplette Oberfläche                                     |
 
 ## Lizenz

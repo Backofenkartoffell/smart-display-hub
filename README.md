@@ -87,6 +87,7 @@ Tap **⚙** in the top left. Every option has a short explanation next to it.
 | 🎬 OBS     | PC IP, port 4455, password, then the scenes to show                                   |
 | 🖥️ PC      | IP of the PC running LibreHardwareMonitor (port 8085)                                 |
 | 🕒 Time    | System time, time zone, automatic time on/off, get time from the internet, set manually |
+| 🌐 Network | Home network access on/off, pair devices (QR code / PIN), view only or control       |
 | 🔄 Update  | Check for and install updates, create and restore backups                             |
 
 All settings are stored in `~/dashboard/settings.json` with permissions 600. Passwords stay on the device and are never
@@ -99,6 +100,20 @@ time on, take the time once from a web server (helps when time servers are block
 change the time zone (search, or one tap for the weather location's zone). Changing the time uses `timedatectl` and
 needs admin rights without a password prompt; this is the default on Raspberry Pi OS. On other systems allow it e.g. with
 a sudoers rule for `timedatectl`, otherwise the page shows a hint.
+
+### Home network access
+
+Off by default. Under **⚙ → 🌐 Network** the dashboard can be made available to phones, tablets and PCs in your home
+network at its own port (default `http://<device-IP>:8091`). It never shares a port with other web interfaces on the
+device (Homebridge, OBS …): well-known ports are refused, and if the port is already taken the dashboard does not start
+there and says so.
+
+- **Pairing**: tap **📱 Pair device** and scan the QR code with the phone camera, or open the address and type the 6-digit
+  PIN. A PIN is valid for 5 minutes and one device, 5 wrong tries lock it for a minute. The browser keeps the pairing for a
+  year (HttpOnly cookie); only a hash of it is stored on the device (`lan_pairs.json`). **Remove all** logs every device out.
+- **View only** (default) or **Allow** switching devices and OBS from paired devices.
+- Settings, updates, backups and time can never be changed from the network – only on the device itself.
+- Plain HTTP: meant for your own home network, not for the internet. Don't forward the port on your router.
 
 ### Updates and backups
 
@@ -142,6 +157,7 @@ pre-releases are not offered as updates.
 | `VERSION`        | installed version number (e.g. 26.1)                                 |
 | `backup.py`      | create, list and restore backups                                     |
 | `timeset.py`     | system time and time zone (timedatectl)                              |
+| `lanauth.py`     | pairing for home network access (PIN, cookie)                        |
 | `www/index.html` | the whole interface (HTML/CSS/JS, no build step)                     |
 
 ### Larger screens

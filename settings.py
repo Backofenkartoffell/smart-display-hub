@@ -25,7 +25,12 @@ DEFAULTS = {
     "pc": {"host": "", "port": 8085},
     # Einmal am Tag bei GitHub nach einer neuen Version schauen (nur Hinweis, installiert nichts)
     "updateCheck": True,
+    # Zugriff aus dem Heimnetz (http://<IP>:port). Standard aus. control = Geraete schalten / OBS steuern erlaubt.
+    "lan": {"on": False, "port": 8091, "control": False},
 }
+# Ports, die das Dashboard im Heimnetz nie benutzt: eigener lokaler Server, Homebridge-UI, Homebridge-Bridge,
+# OBS WebSocket, LibreHardwareMonitor, Home Assistant, Node-RED, Pi-hole/Proxy-Klassiker
+RESERVED_PORTS = {8080, 8581, 51826, 4455, 8085, 8123, 1880, 8443, 3000, 5000, 9000}
 SECRETS = (("homebridge", "password"), ("obs", "password"))
 
 _lock = threading.Lock()
@@ -124,6 +129,12 @@ def update(patch):
         new["homeDevices"] = [str(x) for x in new["homeDevices"]]
         new["obsScenes"] = [str(x) for x in new["obsScenes"]]
         new["updateCheck"] = bool(new["updateCheck"])
+        new["lan"]["on"] = bool(new["lan"]["on"])
+        new["lan"]["control"] = bool(new["lan"]["control"])
+        port = int(new["lan"]["port"] or 8091)
+        if not (1024 <= port <= 65535) or port in RESERVED_PORTS:
+            raise ValueError("bad port")
+        new["lan"]["port"] = port
         _write(new)
         cur.clear()
         cur.update(new)
@@ -131,9 +142,10 @@ def update(patch):
     return public()
 
 
-def config_js():
-    """Werte fuer die Oberflaeche als window.DASH_CONFIG."""
+def config_js(remote=False):
+    """Werte fuer die Oberflaeche als window.DASH_CONFIG. remote = Aufruf aus dem Heimnetz."""
     d = get()
-    cfg = {"ortName": d["place"]["name"], "lat": d["place"]["lat"], "lon": d["place"]["lon"],
+    cfg = {"remote": remote, "control": (not remote) or d["lan"]["control"],
+           "ortName": d["place"]["name"], "lat": d["place"]["lat"], "lon": d["place"]["lon"],
            "homeDevices": d["homeDevices"], "homeClimate": d["homeClimate"], "obsScenes": d["obsScenes"], "updateCheck": d["updateCheck"]}
     return "window.DASH_CONFIG = " + json.dumps(cfg, ensure_ascii=False) + ";\n"

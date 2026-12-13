@@ -8,3 +8,5 @@ __pycache__/
 backups/
 version.json
 .update-*/
+lan_pairs.json
+lan_pairs.json.tmp

@@ -397,6 +397,15 @@
   #obs-msg { margin: auto; text-align: center; color: var(--muted); font-size: 17px; max-width: 420px; line-height: 1.5; grid-column: span 2; align-self: center; }
 
   /* Nachtmodus */
+  /* Aufruf aus dem Heimnetz: keine Einstellungen; ohne Steuer-Erlaubnis kein OBS und kein Schalten */
+  body.remote #gear { display: none; }
+  body.ro #obs-open { display: none; }
+  body.ro #home-list { pointer-events: none; }
+  .lan-pair { display: flex; gap: 18px; align-items: center; margin-top: 10px; }
+  .lan-qr { background: #fff; border-radius: 12px; padding: 6px; width: 200px; height: 200px; flex: none; }
+  .lan-qr svg { width: 100%; height: 100%; display: block; }
+  .lan-pin { font-size: 44px; font-weight: 700; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
+  .lan-addr { font-size: 22px; font-weight: 600; margin: 6px 0; user-select: all; word-break: break-all; }
   #night { position: fixed; inset: 0; background: #000; display: none; align-items: center; justify-content: center;
     flex-direction: column; z-index: 10; }
   #night .t { font-size: 160px; font-weight: 200; color: #5a2a2a; font-variant-numeric: tabular-nums; }
@@ -553,6 +562,7 @@
       <button data-page="obs">🎬 OBS</button>
       <button data-page="pc">🖥️ PC</button>
       <button data-page="zeit">🕒 Uhrzeit</button>
+      <button data-page="netz">🌐 Netzwerk</button>
       <button data-page="update" id="nav-update">🔄 Update</button>
       <button data-page="info">ℹ️ Hilfe</button>
     </nav>
@@ -805,6 +815,54 @@
         </div>
       </div>
 
+      <div class="spage" id="sec-netz">
+        <div class="field">
+          <div class="sub">Im Heimnetz abrufbar</div>
+          <div class="seg">
+            <button class="btn small" data-lan="1">An</button>
+            <button class="btn small" data-lan="0">Aus</button>
+          </div>
+          <div class="test-res" id="lan-res"></div>
+          <p class="help" data-en="Shows this dashboard on other devices in your home network (phone, tablet, PC) in the browser. Off by default. Settings, updates, backups and time can never be changed from there – only here on the device.">Zeigt dieses Dashboard auf anderen Geräten in deinem Heimnetz (Handy, Tablet, PC) im Browser.
+            Standardmäßig aus. Einstellungen, Updates, Backups und Uhrzeit lassen sich von dort nie ändern – nur hier am Gerät.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Geräte koppeln</div>
+          <button class="btn wide" id="lan-pair-go">📱 Gerät koppeln</button>
+          <div id="lan-pair-box" style="display:none">
+            <div class="lan-pair">
+              <div class="lan-qr" id="lan-qr"></div>
+              <div>
+                <div class="help" data-en="Scan with the phone camera – or open the address and enter the PIN:">Mit der Handykamera scannen – oder die Adresse öffnen und den PIN eingeben:</div>
+                <div class="lan-pin" id="lan-pin"></div>
+                <div class="help" id="lan-left"></div>
+                <button class="btn small" id="lan-pair-stop" style="margin-top:8px">Abbrechen</button>
+              </div>
+            </div>
+          </div>
+          <div class="test-res" id="lan-pair-res"></div>
+          <div class="in-row" style="margin-top:8px"><span class="help" id="lan-devs" style="flex:1"></span><button class="btn small" id="lan-unpair">Alle entfernen</button></div>
+          <p class="help" data-en="Only paired devices see the dashboard; others only get a PIN page. A PIN is valid for 5 minutes and for one device. The browser remembers the pairing for a year (cookie). &lt;b&gt;Remove all&lt;/b&gt; logs every device out immediately.">Nur gekoppelte Geräte sehen das Dashboard, alle anderen nur eine PIN-Abfrage. Ein PIN gilt 5 Minuten und für ein Gerät.
+            Der Browser merkt sich die Kopplung ein Jahr lang (Cookie). <b>Alle entfernen</b> meldet sofort alle Geräte ab.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Steuern aus dem Heimnetz</div>
+          <div class="seg">
+            <button class="btn small" data-lanctl="0">Nur ansehen</button>
+            <button class="btn small" data-lanctl="1">Erlauben</button>
+          </div>
+          <p class="help" data-en="&lt;b&gt;View only&lt;/b&gt;: clock, weather, calendar, system and device status. &lt;b&gt;Allow&lt;/b&gt;: also switch devices under Home and control OBS – every paired device can then do that.">
+            <b>Nur ansehen</b>: Uhr, Wetter, Kalender, System- und Gerätestatus. <b>Erlauben</b>: zusätzlich Geräte unter Zuhause schalten und OBS steuern –
+            das können dann alle gekoppelten Geräte.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Port</div>
+          <div class="in-row"><input type="text" id="lan-port" inputmode="numeric" autocomplete="off" data-enter="lan-port-save"><button class="btn" id="lan-port-save">Speichern</button></div>
+          <p class="help" data-en="Own port so that it never collides with other web interfaces on this device (e.g. Homebridge on 8581). If the port is already in use, the dashboard does not start there and shows a message – the other service is not touched. A firewall on the device must allow this port.">Eigener Port, damit es sich nie mit anderen Web-Oberflächen auf diesem Gerät beißt (z. B. Homebridge auf 8581).
+            Ist der Port schon belegt, startet das Dashboard dort nicht und zeigt einen Hinweis – der andere Dienst wird nicht angefasst.
+            Eine Firewall auf dem Gerät muss diesen Port erlauben.</p>
+        </div>
+      </div>
       <div class="spage" id="sec-info">
         <div class="field">
           <div class="sub">Bedienung</div>
@@ -885,6 +943,8 @@ if (DEMO) {
       ram: { load: 46, used: 14.6, total: 32 }, gpu: { name: "NVIDIA GeForce RTX", load: 31, temp: 49, vram_used: 2900, vram_total: 8192 } });
     if (u.startsWith("/api/settings")) return J(set);
     if (u.startsWith("/api/time/zones")) return J({ zones: ["Europe/Berlin", "Europe/Busingen"] });
+    if (u.startsWith("/api/lan")) return J({ on: true, port: 8091, control: false, running: true, error: "", ips: ["192.168.1.20"], host: "raspberrypi",
+      pair: { active: true, pin: "482913", left: 287, justPaired: false, devices: 1 } });
     if (u.startsWith("/api/time")) return J({ ok: true, now: Date.now() / 1000, timezone: "Europe/Berlin", ntp: true, synced: true, canNtp: true });
     if (u.startsWith("/api/update/installed")) return J({ version: "26.1" });
     if (u.startsWith("/api/update")) return J({ ok: true, available: true, installed: { version: "26.1" },
@@ -1460,12 +1520,14 @@ async function obsConnect() {
                 ["Starting soon", "Gameplay", "Camera", "Desktop", "Be right back", "Ending"]) });
     obsScenes(); obsCtl(); return;
   }
-  if (obs.ws) return;
+  if (obs.ws || CFG.control === false) return;
   let info;
   try { info = await (await fetch("/api/obs/info")).json(); } catch (e) { return obsRetry(); }
   if (!info.host) { obs.err = "unset"; obsScenes(); obsCtl(); return; }
   let ws;
-  try { ws = new WebSocket(`ws://${info.host}:${info.port}`); } catch (e) { return obsRetry(); }
+  // Aufruf aus dem Heimnetz: "localhost" meint das Dashboard-Geraet, nicht dieses
+  const oh = CFG.remote && /^(localhost|127\.[\d.]+|::1)$/i.test(info.host) ? location.hostname : info.host;
+  try { ws = new WebSocket(`ws://${oh.includes(":") ? "[" + oh + "]" : oh}:${info.port}`); } catch (e) { return obsRetry(); }
   obs.ws = ws;
   ws.onmessage = async ev => {
     const m = JSON.parse(ev.data), d = m.d || {};
@@ -1596,8 +1658,9 @@ async function openSettings(page) {
   try { SET = await (await fetch("/api/settings")).json(); fillSettings(); } catch (e) {}
   if (setPageCur === "zuhause") hbDevices();
 }
-function closeSettings() { $("settings").style.display = "none"; oskHide(); }
+function closeSettings() { $("settings").style.display = "none"; oskHide(); lanPairEnd(); }
 function showPage(p) {
+  if (p !== "netz") lanPairEnd();
   setPageCur = p;
   document.querySelectorAll(".set-nav button").forEach(b => b.classList.toggle("on", b.dataset.page === p));
   document.querySelectorAll(".spage").forEach(s => s.classList.toggle("on", s.id === "sec-" + p));
@@ -1606,6 +1669,7 @@ function showPage(p) {
   if (p === "obs") obsSceneSetup();
   if (p === "update") { updCheck(false); bkLoad(); }
   if (p === "zeit") tmLoad(true);
+  if (p === "netz") lanLoad();
   if (p === "info") fetch("/api/update/installed").then(r => r.json()).then(v =>
     $("about-ver").innerHTML = `Smart Display Hub · <b>${v.version ? "Version " + esc(v.version) : L("Version unbekannt", "version unknown")}</b>`).catch(() => {});
 }
@@ -1781,6 +1845,164 @@ $("pc-save").onclick = async () => {
   else if (r.ok) testRes("pc-res", "ok", `${L("Verbunden", "Connected")} ✓ – ${esc(r.cpu || "PC")}`);
   else testRes("pc-res", "bad", "Nicht erreichbar – läuft LibreHardwareMonitor mit „Remote Web Server“? Firewall-Port 8085 frei?");
 };
+
+/* ---------- Heimnetz-Zugriff ---------- */
+let lanPoll = null, lanUnpairArm = 0, lanPairOn = false;
+// Kopplungsfenster nur, solange der QR-Code sichtbar ist
+function lanPairEnd() { if (lanPairOn && !DEMO) { lanPairOn = false; postJson("/api/lan/pair", { on: false }).catch(() => {}); } }
+async function lanLoad() {
+  let d;
+  try { d = await (await fetch("/api/lan")).json(); } catch (e) { return; }
+  lanPairShow(d);
+  document.querySelectorAll("[data-lan]").forEach(b => b.classList.toggle("on", (b.dataset.lan === "1") === d.on));
+  document.querySelectorAll("[data-lanctl]").forEach(b => b.classList.toggle("on", (b.dataset.lanctl === "1") === d.control));
+  if (document.activeElement !== $("lan-port")) $("lan-port").value = d.port;
+  if (!d.on) return testRes("lan-res", "", L("Aus – nur auf diesem Gerät sichtbar.", "Off – only visible on this device."));
+  if (d.error === "busy") return testRes("lan-res", "bad", `${L("Port", "Port")} ${d.port} ${L("ist schon von einem anderen Programm belegt – bitte einen anderen Port wählen.", "is already used by another program – please choose another port.")}`);
+  if (!d.running) return testRes("lan-res", "bad", L("Startet nicht.", "Does not start."));
+  const addrs = (d.ips.length ? d.ips : [d.host]).map(ip => `<div class="lan-addr">http://${esc(ip)}:${d.port}</div>`).join("");
+  testRes("lan-res", "ok", `${L("An – im Browser eines anderen Geräts öffnen:", "On – open in the browser of another device:")}${addrs}`);
+}
+async function lanSave(patch) {
+  try { await saveSet({ lan: patch }); }
+  catch (e) { testRes("lan-res", "bad", L("Ungültiger oder reservierter Port (1024–65535, nicht 8080, 8581, 4455, 8085 …).", "Invalid or reserved port (1024–65535, not 8080, 8581, 4455, 8085 …).")); }
+  lanLoad();
+}
+document.querySelectorAll("[data-lan]").forEach(b => b.addEventListener("click", () => lanSave({ on: b.dataset.lan === "1" })));
+document.querySelectorAll("[data-lanctl]").forEach(b => b.addEventListener("click", () => lanSave({ control: b.dataset.lanctl === "1" })));
+$("lan-port-save").onclick = () => { oskHide(); lanSave({ port: parseInt($("lan-port").value, 10) || 0 }); };
+document.body.classList.toggle("remote", !!CFG.remote);
+document.body.classList.toggle("ro", CFG.control === false);
+
+function lanPairShow(d) {
+  const p = d.pair || {}, ready = d.on && d.running;
+  lanPairOn = !!p.active;
+  $("lan-pair-go").disabled = !ready;
+  $("lan-pair-go").style.display = p.active ? "none" : "";
+  $("lan-pair-box").style.display = p.active && ready ? "" : "none";
+  $("lan-devs").textContent = `${L("Gekoppelte Geräte", "Paired devices")}: ${p.devices || 0}`;
+  $("lan-unpair").style.display = p.devices ? "" : "none";
+  if (p.justPaired) testRes("lan-pair-res", "ok", L("Gerät gekoppelt ✓", "Device paired ✓"));
+  else if (!p.active) testRes("lan-pair-res", "", ready ? "" : L("Erst „Im Heimnetz abrufbar“ einschalten.", "First switch on “Available in the home network”."));
+  if (p.active && ready) {
+    const host = d.ips[0] || d.host, url = `http://${host}:${d.port}/pair?pin=${p.pin}`;
+    if ($("lan-qr").dataset.url !== url) { $("lan-qr").innerHTML = qrSvg(url) || ""; $("lan-qr").dataset.url = url; }
+    $("lan-pin").textContent = p.pin.slice(0, 3) + " " + p.pin.slice(3);
+    $("lan-left").innerHTML = `http://${esc(host)}:${d.port} · ${L("noch", "")} ${Math.floor(p.left / 60)}:${String(p.left % 60).padStart(2, "0")} ${L("min", "min left")}`;
+    testRes("lan-pair-res", "", "");
+  }
+  clearTimeout(lanPoll);
+  if ((p.active || p.justPaired) && setPageCur === "netz" && $("settings").style.display === "flex") lanPoll = setTimeout(lanLoad, 1000);
+}
+$("lan-pair-go").onclick = async () => { lanPairShow(await postJson("/api/lan/pair", { on: true }).catch(() => ({}))); };
+$("lan-pair-stop").onclick = async () => { lanPairShow(await postJson("/api/lan/pair", { on: false }).catch(() => ({}))); };
+$("lan-unpair").onclick = async () => {
+  if (Date.now() - lanUnpairArm > 4000) { lanUnpairArm = Date.now(); $("lan-unpair").textContent = L("Wirklich? Nochmal tippen", "Sure? Tap again"); return; }
+  lanUnpairArm = 0; $("lan-unpair").textContent = L("Alle entfernen", "Remove all");
+  lanPairShow(await postJson("/api/lan/unpair", {}).catch(() => ({})));
+};
+
+/* ---------- QR-Code (Byte-Modus, Fehlerkorrektur M, Version 1–10), ohne Bibliothek ---------- */
+function qrSvg(text) {
+  const data = Array.from(new TextEncoder().encode(text));
+  const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLK = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const RAW = [0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346];
+  const ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  let ver = 1;
+  while (ver <= 10 && 4 + (ver < 10 ? 8 : 16) + data.length * 8 > (RAW[ver] - ECC[ver] * BLK[ver]) * 8) ver++;
+  if (ver > 10) return null;
+  const capBytes = RAW[ver] - ECC[ver] * BLK[ver];
+  const bits = [], put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+  put(4, 4); put(data.length, ver < 10 ? 8 : 16); data.forEach(b => put(b, 8));
+  put(0, Math.min(4, capBytes * 8 - bits.length)); put(0, (8 - bits.length % 8) % 8);
+  const cw = [];
+  for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = b << 1 | bits[i + j]; cw.push(b); }
+  for (let pad = 0xEC; cw.length < capBytes; pad ^= 0xEC ^ 0x11) cw.push(pad);
+  // Reed-Solomon ueber GF(256), Polynom 0x11D
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const deg = ECC[ver], div = new Array(deg).fill(0); div[deg - 1] = 1;
+  for (let i = 0, root = 1; i < deg; i++) {
+    for (let j = 0; j < deg; j++) { div[j] = mul(div[j], root); if (j + 1 < deg) div[j] ^= div[j + 1]; }
+    root = mul(root, 2);
+  }
+  const rs = d => { const r = new Array(deg).fill(0); for (const b of d) { const f = b ^ r.shift(); r.push(0); for (let i = 0; i < deg; i++) r[i] ^= mul(div[i], f); } return r; };
+  const nb = BLK[ver], shortLen = Math.floor(RAW[ver] / nb), numShort = nb - RAW[ver] % nb, blocks = [];
+  for (let i = 0, k = 0; i < nb; i++) {
+    const len = shortLen - deg + (i < numShort ? 0 : 1), d = cw.slice(k, k + len); k += len;
+    blocks.push({ d, e: rs(d) });
+  }
+  const all = [];
+  for (let i = 0; i <= shortLen - deg; i++) blocks.forEach(b => { if (i < b.d.length) all.push(b.d[i]); });
+  for (let i = 0; i < deg; i++) blocks.forEach(b => all.push(b.e[i]));
+  // Matrix
+  const n = 17 + 4 * ver, M = [], F = [];
+  for (let y = 0; y < n; y++) { M.push(new Array(n).fill(false)); F.push(new Array(n).fill(false)); }
+  const set = (x, y, v) => { M[y][x] = v; F[y][x] = true; };
+  for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]])
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = cx + dx, y = cy + dy, dist = Math.max(Math.abs(dx), Math.abs(dy));
+      if (x >= 0 && x < n && y >= 0 && y < n) set(x, y, dist !== 2 && dist !== 4);
+    }
+  const al = ALIGN[ver], last = al.length - 1;
+  al.forEach((ax, i) => al.forEach((ay, j) => {
+    if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) return;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }));
+  const fmt = mask => {
+    const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+    const b = ((d << 10) | r) ^ 0x5412, bit = i => ((b >>> i) & 1) === 1;   // Stufe M = 00
+    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+    set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+    set(8, n - 8, true);
+  };
+  fmt(0);
+  if (ver >= 7) {
+    let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+    const b = ver << 12 | r;
+    for (let i = 0; i < 18; i++) { const v = ((b >>> i) & 1) === 1, a = n - 11 + i % 3, c = Math.floor(i / 3); set(a, c, v); set(c, a, v); }
+  }
+  let k = 0;
+  for (let right = n - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let v = 0; v < n; v++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - v : v;
+      if (!F[y][x] && k < all.length * 8) { M[y][x] = ((all[k >>> 3] >>> (7 - (k & 7))) & 1) === 1; k++; }
+    }
+  }
+  const MASKS = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+    (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+  const applyMask = m => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!F[y][x] && MASKS[m](x, y)) M[y][x] = !M[y][x]; };
+  const penalty = () => {
+    let p = 0, dark = 0;
+    const line = get => {
+      let run = 1;
+      for (let i = 1; i <= n; i++) {
+        if (i < n && get(i) === get(i - 1)) run++;
+        else { if (run >= 5) p += run - 2; run = 1; }
+      }
+      const s = Array.from({ length: n }, (_, i) => get(i) ? 1 : 0).join("");
+      for (const pat of ["10111010000", "00001011101"]) for (let i = s.indexOf(pat); i >= 0; i = s.indexOf(pat, i + 1)) p += 40;
+    };
+    for (let y = 0; y < n; y++) line(x => M[y][x]);
+    for (let x = 0; x < n; x++) line(y => M[y][x]);
+    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) {
+      const c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) p += 3;
+    }
+    M.forEach(r => r.forEach(c => { if (c) dark++; }));
+    return p + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
+  };
+  let best = 0, bestP = Infinity;
+  for (let m = 0; m < 8; m++) { applyMask(m); fmt(m); const pp = penalty(); if (pp < bestP) { bestP = pp; best = m; } applyMask(m); }
+  applyMask(best); fmt(best);
+  const q = 4, size = n + 2 * q; let path = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (M[y][x]) path += `M${x + q} ${y + q}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+}
 
 /* ---------- Kachel-Anordnung ---------- */
 const LAY_DEF = { slots: ["clock", "multi", "cal"], big: "right" };
@@ -2033,7 +2255,7 @@ $("bk-create").onclick = async () => {
 };
 // Einmal am Tag still nachsehen (nur Hinweis-Punkt am Zahnrad)
 async function updAuto() {
-  if (!CFG.updateCheck || DEMO) return;
+  if (!CFG.updateCheck || DEMO || CFG.remote) return;
   try { const d = await (await fetch("/api/update")).json(); if (d.ok) updBadge(d.available); } catch (e) {}
 }
 setTimeout(updAuto, 30000); setInterval(updAuto, 24 * 3600 * 1000);
@@ -2204,6 +2426,16 @@ const EN_TXT = {
 "Gespeichert ✓": "Saved ✓",
 "Automatisch nach Updates suchen": "Check for updates automatically",
 "🕒 Uhrzeit": "🕒 Time",
+"🌐 Netzwerk": "🌐 Network",
+"Im Heimnetz abrufbar": "Available in the home network",
+"Steuern aus dem Heimnetz": "Control from the home network",
+"Nur ansehen": "View only",
+"Erlauben": "Allow",
+"Geräte koppeln": "Pair devices",
+"📱 Gerät koppeln": "📱 Pair device",
+"Abbrechen": "Cancel",
+"Alle entfernen": "Remove all",
+"Speichern": "Save",
 "Systemzeit": "System time",
 "Automatisch über das Internet": "Automatically via the internet",
 "🌐 Zeit jetzt aus dem Internet holen": "🌐 Get the time from the internet now",

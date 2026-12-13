@@ -9,6 +9,18 @@ Versionen heißen **Jahr.Nummer**: 26.1 ist die erste Version 2026, 26.2 die zwe
 bekommen eine dritte Zahl (26.2.1). Updates erscheinen als GitHub-Releases und lassen sich am Gerät unter
 **⚙ → 🔄 Update** installieren.
 
+## 26.2 – 2026-12-13
+
+### Deutsch
+- Neu: **Zugriff aus dem Heimnetz** (⚙ → 🌐 Netzwerk, standardmäßig aus). Eigener Port (8091), der sich nicht mit anderen Web-Oberflächen wie Homebridge beißt.
+- Geräte **koppeln per QR-Code oder 6-stelligem PIN**; die Kopplung bleibt per Cookie ein Jahr gespeichert, „Alle entfernen“ meldet alle ab.
+- Aus dem Netzwerk nur ansehen oder auf Wunsch auch Geräte schalten und OBS steuern. Einstellungen, Updates, Backups und Uhrzeit nur am Gerät.
+
+### English
+- New: **home network access** (⚙ → 🌐 Network, off by default). Own port (8091) that doesn't collide with other web interfaces like Homebridge.
+- **Pair devices via QR code or 6-digit PIN**; the pairing is kept for a year in a cookie, "Remove all" logs everyone out.
+- From the network view only, or optionally also switch devices and control OBS. Settings, updates, backups and time only on the device.
+
 ## 26.1 – 2026-12-13
 
 ### Deutsch
