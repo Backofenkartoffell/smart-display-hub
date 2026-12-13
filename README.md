@@ -1,4 +1,4 @@
-# Pi Dashboard
+# Smart Display Hub
 
 **English** · [Deutsch](README.de.md)
 
@@ -7,6 +7,16 @@ weather, a calendar, a timer, and Pi and PC load. It also has smart-home control
 that works like a stream deck. Everything is set up on the screen itself, and the interface is in English or German.
 
 Built for a Raspberry Pi 3 (1 GB) at 1024 × 600. It is light enough to run next to Homebridge.
+
+![Main screen](docs/main.png)
+
+| Home (Homebridge) | OBS remote |
+|---|---|
+| ![Home](docs/home.png) | ![OBS](docs/obs.png) |
+| **Settings on the screen** | **Move tiles** |
+| ![Settings](docs/settings.png) | ![Edit layout](docs/edit.png) |
+
+<sub>Screenshots use demo data. Open `www/index.html?demo` in a browser to try it without a Pi.</sub>
 
 ## Features
 
@@ -26,7 +36,8 @@ Built for a Raspberry Pi 3 (1 GB) at 1024 × 600. It is light enough to run next
 ## Requirements
 
 - Raspberry Pi 3 or newer with **Raspberry Pi OS with desktop** (Bookworm or Trixie), auto-login to the desktop (the default)
-- A touch screen (any resolution; use the scaling option for sizes other than 1024 × 600)
+- A touch screen, **1024 × 600 or larger recommended**. The layout scales automatically to any resolution
+  (e.g. 1280 × 800, 1920 × 1080); the scaling option makes everything a bit bigger or smaller on top.
 - A good power supply (5 V / 2.5–3 A). Under-voltage makes everything slow.
 
 ## Install
@@ -34,8 +45,8 @@ Built for a Raspberry Pi 3 (1 GB) at 1024 × 600. It is light enough to run next
 On the Pi (via SSH or a terminal):
 
 ```bash
-git clone https://github.com/Backofenkartoffell/pi-dashboard.git
-bash pi-dashboard/install.sh
+git clone https://github.com/Backofenkartoffell/smart-display-hub.git
+bash smart-display-hub/install.sh
 sudo reboot
 ```
 
@@ -73,7 +84,7 @@ sent to the page. For OBS, the Pi computes the login hash itself.
 - **Firewall**: allow TCP 4455 (OBS) and 8085 (LibreHardwareMonitor) only from the Pi. Run this in PowerShell as administrator:
 
   ```powershell
-  New-NetFirewallRule -DisplayName "Pi Dashboard" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <PI-IP> -Action Allow -Profile Private
+  New-NetFirewallRule -DisplayName "Smart Display Hub" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <PI-IP> -Action Allow -Profile Private
   ```
 
 ## Files
@@ -87,6 +98,12 @@ sent to the page. For OBS, the Pi computes the login hash itself.
 | `hb.py`          | Homebridge client (cameras and alarm systems are never shown)        |
 | `settings.py`    | reads and writes `settings.json`                                     |
 | `www/index.html` | the whole interface (HTML/CSS/JS, no build step)                     |
+
+### Larger screens
+
+The dashboard is designed for 1024 × 600 and scales up automatically, here at 1920 × 1080:
+
+![1920 × 1080](docs/res-1920x1080.png)
 
 ## Tips
 

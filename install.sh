@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs the touch dashboard on a Raspberry Pi (Raspberry Pi OS with desktop, Bookworm/Trixie).
+# Smart Display Hub - installs the touch dashboard on a Raspberry Pi (Raspberry Pi OS with desktop, Bookworm/Trixie).
 # Installiert das Touch-Dashboard auf einem Raspberry Pi (Raspberry Pi OS mit Desktop, Bookworm/Trixie).
 #
 #   bash install.sh
@@ -42,7 +42,7 @@ mkdir -p "$HOME/.config/autostart"
 cat > "$HOME/.config/autostart/dashboard.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Dashboard
+Name=Smart Display Hub
 Comment=Touch-Dashboard im Vollbild
 Exec=$DEST/kiosk.sh
 X-GNOME-Autostart-enabled=true

@@ -1,15 +1,28 @@
-# Pi-Dashboard
+# Smart Display Hub
 
 [English](README.md) · **Deutsch**
 
 Touch-Dashboard für den Raspberry Pi mit HDMI-Touchbildschirm. Es startet beim Hochfahren im Vollbild und zeigt
 Uhr, Wetter, Kalender, Timer, Pi- und PC-Auslastung. Dazu kommen eine Smart-Home-Steuerung über Homebridge und eine OBS-Fernbedienung.
+Eingerichtet wird alles direkt am Bildschirm, die Oberfläche gibt es auf Deutsch und Englisch.
+
+![Hauptansicht](docs/main-de.png)
+
+| Zuhause (Homebridge) | OBS-Fernbedienung |
+|---|---|
+| ![Zuhause](docs/home-de.png) | ![OBS](docs/obs.png) |
+| **Einstellungen am Bildschirm** | **Kacheln verschieben** |
+| ![Einstellungen](docs/settings.png) | ![Kacheln verschieben](docs/edit.png) |
+
+<sub>Die Bilder zeigen Beispieldaten. Mit `www/index.html?demo` im Browser kannst du es auch ohne Pi ausprobieren.</sub>
 
 ## Voraussetzungen
 
 - Raspberry Pi 3 oder neuer mit **Raspberry Pi OS mit Desktop** (Bookworm oder Trixie)
 - Automatische Anmeldung am Desktop (Standard bei Raspberry Pi OS)
 - Internet (für Wetter und die Installation der Pakete)
+- Ein Touchbildschirm, **empfohlen 1024 × 600 oder größer**. Die Oberfläche passt sich automatisch an jede Auflösung an
+  (z. B. 1280 × 800 oder 1920 × 1080); mit „Skalierung“ in den Einstellungen wird alles zusätzlich etwas größer oder kleiner.
 - Ein gutes Netzteil (5 V / 2,5–3 A). Bei Unterspannung blitzt oben rechts ein ⚡ auf.
 
 ## Installation
@@ -17,8 +30,8 @@ Uhr, Wetter, Kalender, Timer, Pi- und PC-Auslastung. Dazu kommen eine Smart-Home
 Auf dem Pi (per SSH oder im Terminal):
 
 ```bash
-git clone https://github.com/Backofenkartoffell/pi-dashboard.git
-bash pi-dashboard/install.sh
+git clone https://github.com/Backofenkartoffell/smart-display-hub.git
+bash smart-display-hub/install.sh
 sudo reboot
 ```
 
@@ -51,7 +64,7 @@ Passwörter bleiben auf dem Pi und werden in der Oberfläche nie angezeigt.
   Beispiel in PowerShell als Administrator:
 
   ```
-  New-NetFirewallRule -DisplayName "Pi-Dashboard" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <IP-DES-PI> -Action Allow -Profile Private
+  New-NetFirewallRule -DisplayName "Smart Display Hub" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <IP-DES-PI> -Action Allow -Profile Private
   ```
 
 ## Bedienung

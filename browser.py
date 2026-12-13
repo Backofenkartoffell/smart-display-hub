@@ -39,7 +39,7 @@ s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
 view.connect("context-menu", lambda *a: True)            # kein Rechtsklick-Menue
 view.connect("web-process-terminated", lambda v, r: GLib.timeout_add_seconds(2, lambda: v.reload() and False))
 
-win = Gtk.Window(title="Dashboard")
+win = Gtk.Window(title="Smart Display Hub")
 win.set_default_size(1024, 600)
 win.connect("destroy", Gtk.main_quit)
 win.add(view)

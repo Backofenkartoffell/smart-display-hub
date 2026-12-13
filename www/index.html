@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Dashboard</title>
+<title>Smart Display Hub</title>
 <style>
   :root, [data-theme="dark"] {
     --bg: #0e1116; --card: #181d25; --card2: #202734; --border: transparent;
@@ -244,6 +244,9 @@
   .tiles.big .st { font-size: 16px; order: 4; min-width: 90px; text-align: right; }
   .tiles.big .clim { font-size: 20px; order: 4; }
   .tiles.big .tile.has-bri { flex-wrap: wrap; row-gap: 10px; padding-bottom: 12px; }
+  .tiles.big .tile.wide { grid-column: auto; }                 /* Rollos: in der Liste nur eine Spalte */
+  .tiles.big .tile.wide .nm { -webkit-line-clamp: 2; }         /* Name + "40 % offen" */
+  .tiles.big .tile.wide .nm .st { font-size: 15px; }
   .bri { position: relative; order: 5; flex: 1 0 100%; height: 44px; border-radius: 12px; overflow: hidden;
          background: rgba(0,0,0,.35); touch-action: none; cursor: pointer; }
   .bri-fill { position: absolute; inset: 0 auto 0 0; width: var(--v); background: rgba(255,255,255,.42); }
@@ -537,7 +540,7 @@
         <div class="field">
           <div class="sub">Skalierung</div>
           <div class="seg" id="scale-row"></div>
-          <p class="help" data-en="Makes everything bigger or smaller – useful on screens other than 1024 × 600.">Macht alles größer oder kleiner – praktisch bei anderen Bildschirmgrößen als 1024 × 600.</p>
+          <p class="help" data-en="The dashboard adapts to the screen size automatically (designed for 1024 × 600, recommended minimum). Use this to make everything a bit bigger or smaller.">Das Dashboard passt sich automatisch an die Bildschirmgröße an (ausgelegt auf 1024 × 600, empfohlenes Minimum). Hiermit wird zusätzlich alles etwas größer oder kleiner.</p>
         </div>
       </div>
 
@@ -689,13 +692,53 @@ const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const CFG = window.DASH_CONFIG || { ortName: "Berlin", lat: 52.52, lon: 13.405 };
 /* Sprache: aus den Design-Einstellungen, sonst aus der Systemsprache */
+const QS = new URLSearchParams(location.search);
+const DEMO = QS.has("demo");          // ?demo = Beispieldaten (z. B. fuer Screenshots), ?lang=en|de
 const LANG = (() => {
+  if (QS.get("lang") === "de" || QS.get("lang") === "en") return QS.get("lang");
   try { const d = JSON.parse(localStorage.getItem("design") || "{}"); if (d.lang === "de" || d.lang === "en") return d.lang; } catch (e) {}
   return (navigator.language || "de").toLowerCase().startsWith("de") ? "de" : "en";
 })();
 document.documentElement.lang = LANG;
 const L = (de, en) => LANG === "en" ? en : de;
 const LOC = L("de-DE", "en-GB");
+
+/* ---------- Demo-Modus: feste Beispieldaten statt echter Geraete/Server ---------- */
+if (DEMO) {
+  const N = (de, en) => L(de, en);
+  const DEV = { lamp: N("Wohnzimmer", "Living room"), desk: N("Schreibtisch", "Desk lamp"), blinds: N("Rollo", "Blinds"),
+    coffee: N("Kaffeemaschine", "Coffee machine"), clim: N("Wohnzimmer Klima", "Living room climate") };
+  Object.assign(CFG, { ortName: "Berlin", lat: 52.52, lon: 13.405, homeDevices: [DEV.lamp, DEV.desk, DEV.blinds, DEV.coffee],
+    homeClimate: DEV.clim, obsScenes: [] });
+  const items = [
+    { id: "d1", name: DEV.lamp, type: "Lightbulb", on: true, brightness: 70, onChar: "On" },
+    { id: "d2", name: DEV.desk, type: "Lightbulb", on: false, brightness: 100, onChar: "On" },
+    { id: "d3", name: DEV.blinds, type: "WindowCovering", position: 40, target: 40 },
+    { id: "d4", name: DEV.coffee, type: "Outlet", on: false, onChar: "On" },
+    { id: "d5", name: DEV.clim, type: "Climate", temp: 21.4, humidity: 45 },
+  ];
+  const day = i => { const d = new Date(); d.setDate(d.getDate() + i); return d.toISOString().slice(0, 10); };
+  const wx = { current: { temperature_2m: 7.2, apparent_temperature: 4.8, relative_humidity_2m: 71, weather_code: 2, wind_speed_10m: 12 },
+    daily: { time: [0, 1, 2, 3, 4].map(day), weather_code: [2, 61, 3, 0, 71], temperature_2m_max: [8, 6, 9, 11, 3],
+      temperature_2m_min: [2, 1, 4, 3, -2], precipitation_probability_max: [10, 80, 30, 0, 60] } };
+  const set = { place: { name: "Berlin", lat: 52.52, lon: 13.405 }, homebridge: { url: "http://127.0.0.1:8581", username: "dashboard", passwordSet: true },
+    homeDevices: CFG.homeDevices, homeClimate: CFG.homeClimate, obs: { host: "192.168.1.50", port: 4455, passwordSet: true },
+    obsScenes: [], pc: { host: "192.168.1.50", port: 8085 } };
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, opt) => {
+    const u = String(url), J = d => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
+    if (u.includes("open-meteo.com/v1/forecast")) return J(wx);
+    if (u.includes("geocoding-api")) return J({ results: [{ name: "Berlin", admin1: "Berlin", country: N("Deutschland", "Germany"), latitude: 52.52, longitude: 13.405 }] });
+    if (u.startsWith("/api/hb/set")) return J({ ok: true });
+    if (u.startsWith("/api/hb") || u.startsWith("/api/test/hb")) return J({ ok: true, items });
+    if (u.startsWith("/api/stats")) return J({ temp: 48.3, cpu: 12, ram: 41, disk: 37, uptime: 3 * 86400 + 5 * 3600 + 1260, time: Date.now() / 1000 });
+    if (u.startsWith("/api/pc") || u.startsWith("/api/test/pc")) return J({ online: true, ok: true, cpu: { name: "Intel Core i7", load: 23, temp: 54 },
+      ram: { load: 46, used: 14.6, total: 32 }, gpu: { name: "NVIDIA GeForce RTX", load: 31, temp: 49, vram_used: 2900, vram_total: 8192 } });
+    if (u.startsWith("/api/settings")) return J(set);
+    if (u.startsWith("/api/")) return J({});
+    return realFetch(url, opt);
+  };
+}
 
 /* ---------- Mauszeiger: sichtbar bei Mausbewegung, nach 15 s ausblenden ---------- */
 let cursorTimer = null;
@@ -763,11 +806,24 @@ const store = {
 };
 const DESIGN = Object.assign({ theme: "dark", accent: "#4fa3ff", autoOled: false, clock: "digital", scale: 100, seconds: true, bold: false }, store.get());
 const SCALES = [80, 90, 100, 110, 120, 130];
+/* Skalierung: ausgelegt auf 1024 x 600. Groessere/kleinere Bildschirme werden automatisch angepasst,
+   die Einstellung "Skalierung" kommt obendrauf. Alle Seiten (auch OBS, Einstellungen, Tastatur) skalieren mit. */
+const BASE_W = 1024, BASE_H = 600;
+let SCALE = 1;
 function applyScale() {
-  const s = DESIGN.scale / 100, g = document.querySelector(".grid");
-  g.style.transform = s === 1 ? "" : `scale(${s})`;
-  g.style.width = `${window.innerWidth / s}px`;
-  g.style.height = `${window.innerHeight / s}px`;
+  const auto = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
+  const s = SCALE = auto * DESIGN.scale / 100;
+  const w = `${window.innerWidth / s}px`, h = `${window.innerHeight / s}px`;
+  [document.querySelector(".grid"), $("obs"), $("settings"), $("night")].forEach(el => {
+    el.style.transform = s === 1 ? "" : `scale(${s})`;
+    el.style.transformOrigin = "0 0";
+    el.style.width = w; el.style.height = h;
+    if (el !== document.querySelector(".grid")) { el.style.right = "auto"; el.style.bottom = "auto"; }
+  });
+  const k = $("osk");
+  k.style.transform = s === 1 ? "" : `scale(${s})`;
+  k.style.transformOrigin = "0 100%";
+  k.style.width = w; k.style.right = "auto";
 }
 window.addEventListener("resize", applyScale);
 function applyDesign() {
@@ -1148,6 +1204,13 @@ const obsVisible = () => $("obs").style.display === "flex";
 const fmtDur = ms => { const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
 
 function obsReq(type, data) {
+  if (DEMO) {
+    if (type === "SetCurrentProgramScene") obs.cur = data.sceneName;
+    if (type === "ToggleRecord") { obs.rec = !obs.rec; obs.recMs = 0; obs.recAt = Date.now(); }
+    if (type === "ToggleReplayBuffer") obs.rb = !obs.rb;
+    obsScenes(); obsCtl();
+    return Promise.resolve({});
+  }
   return new Promise((res, rej) => {
     if (!obs.ok) return rej("offline");
     const id = "r" + (++obs.n);
@@ -1160,6 +1223,12 @@ function obsRetry() { clearTimeout(obs.retry); obs.retry = setTimeout(obsConnect
 
 async function obsConnect() {
   clearTimeout(obs.retry);
+  if (DEMO) {
+    Object.assign(obs, { ok: true, err: "", cur: L("Spiel", "Gameplay"), rec: true, recMs: 754000, recAt: Date.now(), rb: true,
+      scenes: L(["Gleich geht's los", "Spiel", "Kamera", "Desktop", "Bin gleich zurück", "Ende"],
+                ["Starting soon", "Gameplay", "Camera", "Desktop", "Be right back", "Ending"]) });
+    obsScenes(); obsCtl(); return;
+  }
   if (obs.ws) return;
   let info;
   try { info = await (await fetch("/api/obs/info")).json(); } catch (e) { return obsRetry(); }
@@ -1528,7 +1597,7 @@ document.addEventListener("pointermove", e => {
   const dx = e.clientX - layDrag.x, dy = e.clientY - layDrag.y;
   if (!layDrag.moved && Math.hypot(dx, dy) < 30) return;   // kleines Wackeln beim Tippen = kein Ziehen
   layDrag.moved = true;
-  const s = DESIGN.scale / 100;
+  const s = SCALE;
   layDrag.c.classList.add("drag");
   layDrag.c.style.transform = `translate(${dx / s}px, ${dy / s}px)`;
   const t = layAt(e.clientX, e.clientY, layDrag.c);
@@ -1759,6 +1828,18 @@ document.querySelectorAll("[data-lang]").forEach(b => {
     location.reload();
   });
 });
+
+if (DEMO && QS.get("page")) {
+  const pg = QS.get("page");
+  setTimeout(() => {
+    if (pg === "home") document.querySelector('.rtab[data-r="home-view"]').click();
+    else if (pg === "obs") $("obs-open").click();
+    else if (pg === "edit") { document.body.classList.add("editing"); laySel($("clock")); }
+    else if (pg === "night") $("clock").click();
+    else if (pg.startsWith("settings")) openSettings(pg.split("-")[1] || "design");
+    else if (pg === "pc") document.querySelector('#multi .tab[data-v="pc-view"]').click();
+  }, 300);
+}
 </script>
 </body>
 </html>
