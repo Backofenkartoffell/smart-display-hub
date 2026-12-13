@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dashboard</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #0e1116; --card: #181d25; --card2: #202734; --border: transparent;
+    --text: #e8ecf2; --muted: #8b95a5; --faint: #4a5465; --accent: #4fa3ff; --on-accent: #fff;
+    --warm: #ffb547; --bad: #ff6b6b; --good: #4fd18b;
+  }
+  /* OLED: echtes Schwarz, nur feine Linien - spart Strom und vermeidet Einbrennen */
+  [data-theme="oled"] {
+    --bg: #000; --card: #000; --card2: #0b0b0b; --border: #1c1c1c;
+    --text: #d6d6d6; --muted: #6e6e6e; --faint: #3a3a3a;
+    --warm: #d99a3a; --bad: #d65a5a; --good: #3fae74;
+  }
+  [data-theme="light"] {
+    --bg: #e9edf2; --card: #ffffff; --card2: #eef1f5; --border: transparent;
+    --text: #1b2230; --muted: #667085; --faint: #a3acba;
+    --warm: #d9822b; --bad: #d64545; --good: #2e9d63;
+  }
+  [data-theme="nord"] {
+    --bg: #2e3440; --card: #3b4252; --card2: #434c5e; --border: transparent;
+    --text: #eceff4; --muted: #a3adc2; --faint: #6b758a;
+    --warm: #ebcb8b; --bad: #bf616a; --good: #a3be8c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans", "DejaVu Sans", sans-serif; cursor: default; user-select: none; touch-action: manipulation; }
+  .grid { display: grid; width: 100vw; height: 100vh; padding: 10px; gap: 10px; transform-origin: 0 0;
+    grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr 1.05fr; }
+  .grid > #topbar { grid-column: 1 / span 2; }
+  .grid > #clock, .grid > #weather { grid-column: 1; }
+  /* Menueleiste ueber die ganze Breite: links Einstellungen, rechts Seiten (weitere Knoepfe einfach dazu) */
+  #topbar { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+  #topbar .menu { margin-left: auto; display: flex; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; overflow: hidden; position: relative;
+    transition: background .3s, color .3s; }
+  body { transition: background .3s; }
+  .label { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+  /* Uhr */
+  #clock { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  #time { font-size: 128px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+  #time .sec { font-size: 44px; color: var(--muted); margin-left: 6px; vertical-align: top; }
+  #date { font-size: 26px; color: var(--muted); margin-top: 10px; }
+  #greet { font-size: 16px; color: var(--accent); margin-top: 6px; }
+  /* Analoguhr */
+  .analog { display: none; }
+  .analog .face { fill: var(--card2); stroke: var(--faint); stroke-width: 1.5; }
+  .analog .tick { stroke: var(--faint); stroke-width: 1.2; stroke-linecap: round; }
+  .analog .tick.big { stroke: var(--muted); stroke-width: 3; }
+  .analog .num { fill: var(--muted); font-size: 15px; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
+  .analog .h { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+  .analog .m { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+  .analog .s { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
+  .analog .hub { fill: var(--accent); }
+  #analog { width: 196px; height: 196px; }
+  body.clock-analog #time { display: none; }
+  body.clock-analog #analog { display: block; }
+  body.clock-analog #date { font-size: 22px; margin-top: 6px; }
+  body.clock-analog #night .t { display: none; }
+  body.clock-analog #n-analog { display: block; }
+  #n-analog { width: 440px; height: 440px; }
+  /* Sekunden aus */
+  body.no-sec #time .sec, body.no-sec .analog .s { display: none; }
+  /* Fette Schrift */
+  body.bold .grid, body.bold #night { font-weight: 600; }
+  body.bold #time, body.bold #night .t { font-weight: 600; }
+  body.bold .w-temp { font-weight: 500; }
+  body.bold .label, body.bold .w-meta, body.bold #cal-info, body.bold .hint { font-weight: 600; }
+  body.bold .analog .h { stroke-width: 8; }
+  body.bold .analog .m { stroke-width: 5.5; }
+  body.bold .analog .tick.big { stroke-width: 4; }
+  body.bold .analog .num { font-weight: 700; }
+  #n-analog .face { fill: #000; stroke: #2a1414; }
+  #n-analog .tick, #n-analog .tick.big { stroke: #3a1d1d; }
+  #n-analog .num { fill: #4a2424; }
+  #n-analog .h, #n-analog .m { stroke: #6a3030; }
+  #n-analog .s { stroke: #4a2424; }
+  #n-analog .hub { fill: #6a3030; }
+  .hint { position: absolute; bottom: 8px; right: 12px; font-size: 11px; color: var(--faint); }
+  #gear { width: 48px; height: 48px; border: 2px solid var(--faint); border-radius: 12px;
+    background: var(--card2); color: var(--text); font-size: 26px; font-family: inherit; z-index: 1; }
+  #gear:active { background: var(--card2); color: var(--text); }
+
+  /* Einstellungen */
+  #settings { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; padding: 10px; gap: 10px; z-index: 20; }
+  .set-head { display: flex; align-items: center; gap: 12px; height: 52px; flex: none; }
+  .set-head h2 { font-size: 24px; font-weight: 500; flex: 1; }
+  #set-close { border: 2px solid var(--faint); font-size: 20px; height: 50px; }
+  #set-status:empty { display: none; }
+  .set-body { flex: 1; display: grid; grid-template-columns: 190px 1fr; gap: 10px; min-height: 0; }
+  .set-nav { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px; overflow-y: auto; }
+  .set-nav button { flex: none; height: 54px; border: 2px solid var(--faint); border-radius: 12px; background: var(--card2); color: var(--text);
+    font-size: 18px; font-family: inherit; text-align: left; padding: 0 12px; }
+  .set-nav button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .set-main { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px; overflow-y: auto; }
+  .spage { display: none; } .spage.on { display: block; }
+  .field { margin-bottom: 18px; }
+  .help { font-size: 14px; color: var(--muted); margin: 6px 0 14px; line-height: 1.45; }
+  .help b { color: var(--text); font-weight: 600; }
+  .help.big { font-size: 16px; line-height: 1.75; color: var(--text); }
+  .set-main input[type=text], .set-main input[type=password] { width: 100%; height: 50px; font-size: 19px; font-family: inherit;
+    background: var(--card2); color: var(--text); border: 2px solid var(--faint); border-radius: 12px; padding: 0 14px; user-select: text; }
+  .set-main input:focus { border-color: var(--accent); outline: none; }
+  .set-main input::placeholder { color: var(--faint); }
+  .in-row { display: flex; gap: 10px; align-items: center; }
+  .in-row input { flex: 1; }
+  .btn.wide { width: 100%; font-size: 18px; height: 52px; border: 2px solid var(--faint); }
+  .cur-val { font-size: 22px; }
+  .pick { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 14px; font-size: 18px; font-family: inherit;
+    background: var(--card2); color: var(--text); border: 2px solid var(--faint); border-radius: 12px; }
+  .pick small { display: block; font-size: 14px; color: var(--muted); }
+  .pick.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .pick.on small { color: var(--on-accent); }
+  #w-res .msg { margin-top: 8px; color: var(--muted); }
+  .test-res { margin: 10px 0 18px; font-size: 16px; min-height: 22px; line-height: 1.4; }
+  .test-res.ok { color: var(--good); } .test-res.bad { color: var(--bad); }
+  .dev { display: flex; align-items: center; gap: 10px; border: 2px solid var(--faint); border-radius: 12px; background: var(--card2);
+    padding: 6px 8px 6px 14px; margin-bottom: 8px; min-height: 58px; cursor: pointer; }
+  .dev.on { border-color: var(--accent); }
+  .dev .chk { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--faint); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .dev.on .chk { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .dev .ic { font-size: 22px; width: 30px; text-align: center; }
+  .dev .nm { flex: 1; font-size: 18px; }
+  .dev .btn { height: 44px; min-width: 50px; font-size: 18px; }
+  /* Bildschirmtastatur */
+  #osk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #111; border-top: 1px solid #333; padding: 6px;
+    display: none; flex-direction: column; gap: 5px; }
+  #osk .r { display: flex; gap: 5px; }
+  #osk button { flex: 1; height: 48px; font-size: 21px; font-family: inherit; background: #2b313b; color: #fff; border: 0; border-radius: 8px; }
+  #osk button.w2 { flex: 1.8; font-size: 17px; } #osk button.w6 { flex: 5; }
+  #osk button.on, #osk button:active { background: var(--accent); }
+  html[lang=en] body.editing .grid > .card:not(#topbar)::after { content: "👆 Tap to select"; }
+  html[lang=en] body.editing .grid > .card.sel:not(#topbar)::after { content: "✓ Selected\A now tap the target"; }
+  html[lang=en] body.editing.has-sel .grid > .card:not(.sel):not(#topbar)::after { content: "⇄ Tap here\A to swap"; }
+  /* Kalender in einer kleinen Kachel: kompakt */
+  #cal.small { padding: 8px 10px; }
+  #cal.small .rtabs { margin-bottom: 4px; } #cal.small .rtab { height: 32px; font-size: 14px; }
+  #cal.small .cal-head { margin-bottom: 2px; } #cal.small .cal-head h2 { font-size: 17px; }
+  #cal.small .cal-head .btn { height: 28px; min-width: 40px; font-size: 15px; padding: 0 8px; }
+  #cal.small .cal-grid { gap: 2px; grid-template-columns: 24px repeat(7, 1fr); }
+  #cal.small .cal-grid div { font-size: 13px; border-radius: 6px; }
+  #cal.small .cal-grid .wd, #cal.small .cal-grid .kw { font-size: 10px; }
+  #cal.small #cal-info { display: none; } #cal.small .cal-grid { min-height: 0; }
+  #cal.small .tiles.big .tile { min-height: 52px; } #cal.small .bri { height: 36px; }
+  #clock:not(.small) #time { font-size: 150px; }
+  /* Kacheln verschieben */
+  #edit-bar { display: none; flex: 1; align-items: center; gap: 10px; font-size: 17px; }
+  #edit-bar span { flex: 1; color: var(--muted); }
+  #edit-bar .btn { border: 2px solid var(--faint); font-size: 18px; }
+  #edit-done { background: var(--accent); color: var(--on-accent); border-color: var(--accent) !important; }
+  body.editing #edit-bar { display: flex; }
+  body.editing #gear, body.editing #topbar .menu { display: none; }
+  body.editing .grid > .card:not(#topbar) { outline: 3px dashed var(--accent); outline-offset: -3px; cursor: grab; touch-action: none; }
+  body.editing .grid > .card:not(#topbar) > * { pointer-events: none; }
+  body.editing .grid > .card.sel:not(#topbar) { outline: 4px solid var(--warm); }
+  body.editing .grid > .card:not(#topbar)::after { content: "👆 Antippen zum Auswählen"; position: absolute; inset: 0; z-index: 3;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px;
+    font-size: 24px; font-weight: 600; color: #fff; background: rgba(0,0,0,.55); border-radius: inherit; }
+  body.editing .grid > .card.sel:not(#topbar)::after { content: "✓ Ausgewählt\A jetzt Ziel antippen"; white-space: pre-line; background: rgba(255,170,40,.45); }
+  body.editing.has-sel .grid > .card:not(.sel):not(#topbar)::after { content: "⇄ Hier antippen\A zum Tauschen"; white-space: pre-line; background: rgba(40,160,90,.45); }
+  body.editing .grid > .card.target:not(#topbar) { outline: 4px solid var(--good); }
+  body.editing .grid > .card.drag:not(#topbar) { z-index: 5; opacity: .85; box-shadow: 0 12px 34px rgba(0,0,0,.6); cursor: grabbing; }
+  .opt-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .theme-opt { border: 2px solid transparent; border-radius: 14px; padding: 10px; height: 96px; display: flex; flex-direction: column;
+    justify-content: space-between; font-size: 15px; font-family: inherit; text-align: left; height: 78px; }
+  .theme-opt .sw { display: flex; gap: 5px; }
+  .theme-opt .sw i { width: 22px; height: 22px; border-radius: 6px; display: block; }
+  .theme-opt.on { border-color: var(--accent); }
+  .acc-row { display: flex; gap: 12px; margin-bottom: 12px; }
+  .acc { width: 50px; height: 50px; border-radius: 50%; border: 3px solid transparent; }
+  .acc.on { border-color: var(--text); }
+  .sub { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .toggle-row { display: flex; gap: 10px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
+  .seg { display: flex; gap: 6px; }
+  .seg .btn { flex: 1; }
+  .seg .btn.on, #auto-oled.on { background: var(--accent); color: var(--on-accent); }
+  .panel { max-height: 96vh; overflow-y: auto; }
+
+  /* Kalender */
+  #cal { grid-column: 2; grid-row: 2 / span 2; display: flex; flex-direction: column; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-head h2 { font-size: 26px; font-weight: 500; }
+  .btn { background: var(--card2); color: var(--text); border: 0; border-radius: 12px; font-size: 22px;
+    min-width: 56px; height: 48px; padding: 0 14px; font-family: inherit; }
+  .btn:active { background: var(--accent); }
+  @media (hover: hover) {
+    .btn:hover, .tab:hover, #gear:hover { filter: brightness(1.25); }
+    .cal-grid .d:hover { outline: 2px solid var(--accent); }
+    .theme-opt:hover, .acc:hover { transform: scale(1.04); }
+  }
+  button, .cal-grid .d, #clock, #night, #timer-disp { cursor: pointer; }
+  body.no-cursor, body.no-cursor * { cursor: none !important; }
+  .btn.small { font-size: 16px; }
+  .cal-grid { flex: 1; display: grid; grid-template-columns: 34px repeat(7, 1fr); grid-auto-rows: 1fr; gap: 4px; }
+  .cal-grid div { display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 20px; }
+  .cal-grid .wd { font-size: 13px; color: var(--muted); text-transform: uppercase; }
+  .cal-grid .kw { font-size: 12px; color: var(--faint); }
+  .cal-grid .d { background: var(--card2); }
+  .cal-grid .d.other { background: transparent; color: var(--faint); }
+  .cal-grid .d.we { color: var(--warm); }
+  .cal-grid .d.hol { color: var(--bad); }
+  .cal-grid .d.today { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .cal-grid .d.sel { outline: 2px solid var(--accent); }
+  #cal-info { margin-top: 8px; min-height: 22px; font-size: 16px; color: var(--muted); text-align: center; }
+  .rtabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .rtab { flex: 1; background: var(--card2); border: 2px solid var(--faint); color: var(--text); border-radius: 10px; font-size: 17px;
+    height: 42px; font-family: inherit; }
+  .rtab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  #cal-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #home-view { flex: 1; display: none; flex-direction: column; min-height: 0; overflow-y: auto; }
+  #home-msg { margin: auto; text-align: center; color: var(--muted); font-size: 16px; max-width: 340px; line-height: 1.5; }
+  .room { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 2px 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+  .tile { background: var(--card2); border-radius: 14px; padding: 10px 12px; min-height: 84px; display: flex; flex-direction: column;
+    justify-content: space-between; text-align: left; border: 0; color: var(--text); font-family: inherit; position: relative; }
+  .tile .ic { font-size: 24px; line-height: 1; }
+  .tile .nm { font-size: 15px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .tile .st { font-size: 12px; color: var(--muted); }
+  .tile.on { background: var(--accent); color: var(--on-accent); }
+  .tile.on .st { color: var(--on-accent); opacity: .85; }
+  .tile.busy { opacity: .6; }
+  .tile.wide { grid-column: span 3; flex-direction: row; align-items: center; gap: 10px; min-height: 64px; }
+  .tile.wide .nm { flex: 1; }
+  .tile .ctl { display: flex; gap: 6px; }
+  .tile .ctl .btn { height: 44px; min-width: 52px; font-size: 18px; }
+  .tile input[type=range] { width: 100%; height: 28px; accent-color: var(--on-accent); margin-top: 4px; }
+  .tile.sensor { min-height: 64px; }
+  .tile .clim { font-size: 18px; font-weight: 500; }
+  /* Liste untereinander: Symbol | Name | (Helligkeit) | Zustand */
+  .tiles.big { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tiles.big .nm { min-width: 0; }
+  .tiles.big { gap: 12px; }
+  .tiles.big .tile { min-height: 76px; padding: 10px 18px; flex-direction: row; align-items: center; gap: 16px;
+    border: 2px solid var(--faint); }
+  .tiles.big .tile.on { border-color: var(--accent); }
+  .tiles.big .ic { font-size: 32px; width: 40px; text-align: center; }
+  .tiles.big .nm { font-size: 20px; flex: 1; -webkit-line-clamp: 1; }
+  .tiles.big .st { font-size: 16px; order: 4; min-width: 90px; text-align: right; }
+  .tiles.big .clim { font-size: 20px; order: 4; }
+  .tiles.big .tile.has-bri { flex-wrap: wrap; row-gap: 10px; padding-bottom: 12px; }
+  .bri { position: relative; order: 5; flex: 1 0 100%; height: 44px; border-radius: 12px; overflow: hidden;
+         background: rgba(0,0,0,.35); touch-action: none; cursor: pointer; }
+  .bri-fill { position: absolute; inset: 0 auto 0 0; width: var(--v); background: rgba(255,255,255,.42); }
+  .bri-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+             font-size: 17px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; }
+
+  /* Wetter */
+  #weather { display: flex; flex-direction: column; }
+  #w-place { max-width: calc(100% - 262px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-now { display: flex; align-items: center; gap: 14px; }
+  .w-icon { font-size: 56px; line-height: 1; }
+  .w-temp { font-size: 54px; font-weight: 300; }
+  .w-desc { font-size: 17px; }
+  .w-meta { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .w-home { font-size: 16px; margin-top: 8px; }
+  .w-home b { color: var(--accent); font-weight: inherit; }
+  .w-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: auto; }
+  .w-day { background: var(--card2); border-radius: 10px; text-align: center; padding: 6px 2px; }
+  .w-day .n { font-size: 13px; color: var(--muted); }
+  .w-day .i { font-size: 26px; margin: 2px 0; }
+  .w-day .t { font-size: 14px; }
+  .w-day .t span { color: var(--muted); }
+
+  /* Overlay-Seiten (Timer / System) */
+  .tabs { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; }
+  .tab { background: var(--card2); border: 2px solid var(--faint); color: var(--text); border-radius: 10px; font-size: 14px;
+    height: 36px; padding: 0 12px; font-family: inherit; }
+  .tab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+  #timer-view { display: none; flex-direction: column; height: 100%; }
+  #timer-disp { font-size: 64px; text-align: center; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+  #timer-disp.ring { color: var(--bad); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .t-row { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
+  .t-row .btn { flex: 1; }
+
+  #sys-view { display: none; flex-direction: column; justify-content: center; height: 100%; gap: 10px; }
+  .bar-row { display: grid; grid-template-columns: 90px 1fr 70px; align-items: center; gap: 10px; font-size: 16px; }
+  .bar { height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--good); transition: width .6s; }
+  .bar-row b { text-align: right; font-weight: 500; }
+  #sys-up { font-size: 14px; color: var(--muted); text-align: center; }
+  #pc-view { display: none; flex-direction: column; height: 100%; }
+  #pc-on { display: none; flex-direction: column; justify-content: center; gap: 9px; flex: 1; }
+  #pc-off { margin: auto; text-align: center; color: var(--muted); font-size: 16px; max-width: 320px; }
+  #pc-info { font-size: 13px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pc-name { max-width: calc(100% - 250px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* OBS-Seite */
+  #obs-open { height: 48px; padding: 0 14px; border: 2px solid var(--faint); border-radius: 12px;
+    background: var(--card2); color: var(--text); font-size: 18px; font-family: inherit; z-index: 1; }
+  #obs-open:active { background: var(--accent); color: var(--on-accent); }
+  #obs-open.live { background: var(--bad); border-color: var(--bad); color: #fff; }
+  #obs { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; padding: 10px; gap: 10px; z-index: 12; }
+  .obs-head { display: flex; align-items: center; gap: 12px; height: 52px; flex: none; }
+  #obs-back { border: 2px solid var(--faint); font-size: 20px; height: 50px; }
+  .obs-head h2 { font-size: 24px; font-weight: 500; flex: 1; }
+  .pill { font-size: 15px; padding: 6px 12px; border-radius: 20px; background: var(--card2); color: var(--muted); }
+  .pill.ok { color: var(--good); }
+  .pill.rec { background: var(--bad); color: #fff; }
+  .obs-body { flex: 1; display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; min-height: 0; }
+  .obs-body .card { display: flex; flex-direction: column; min-height: 0; }
+  #obs-scenes { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; min-height: 0; }
+  .obs-b { background: var(--card2); color: var(--text); border: 2px solid var(--faint); border-radius: 14px;
+    font-family: inherit; font-size: 20px; padding: 6px 12px; display: flex; align-items: center; justify-content: center;
+    gap: 10px; text-align: center; line-height: 1.2; min-height: 0; overflow: hidden; }
+  .obs-b:active { filter: brightness(1.3); }
+  .obs-b.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .obs-b.rec { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .obs-b.ok { background: var(--good); border-color: var(--good); color: #fff; }
+  .obs-b:disabled { opacity: .35; }
+  .obs-b .sm { font-size: 15px; opacity: .85; }
+  #obs-ctl { flex: 1; display: grid; grid-template-rows: 1fr 1fr 1fr; gap: 10px; min-height: 0; }
+  #obs-ctl .obs-b { flex-direction: column; gap: 2px; font-size: 21px; }
+  #obs-msg { margin: auto; text-align: center; color: var(--muted); font-size: 17px; max-width: 420px; line-height: 1.5; grid-column: span 2; align-self: center; }
+
+  /* Nachtmodus */
+  #night { position: fixed; inset: 0; background: #000; display: none; align-items: center; justify-content: center;
+    flex-direction: column; z-index: 10; }
+  #night .t { font-size: 160px; font-weight: 200; color: #5a2a2a; font-variant-numeric: tabular-nums; }
+  #night .d { font-size: 24px; color: #3a1d1d; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <section class="card" id="topbar">
+    <button id="gear" aria-label="Design">⚙</button>
+    <div id="edit-bar">
+      <span>Kachel antippen, dann die Ziel-Kachel antippen – oder direkt ziehen</span>
+      <button class="btn" id="edit-mirror">⇄ Seiten tauschen</button>
+      <button class="btn" id="edit-done">✓ Fertig</button>
+    </div>
+    <div class="menu">
+      <button id="obs-open" aria-label="OBS">🎬 OBS</button>
+    </div>
+  </section>
+  <section class="card" id="clock">
+    <div id="time">--:--</div>
+    <svg id="analog" class="analog" viewBox="0 0 200 200"></svg>
+    <div id="date"></div>
+    <div id="greet"></div>
+    <div class="hint">Uhr antippen = Nachtmodus</div>
+  </section>
+
+  <section class="card" id="cal">
+    <div class="rtabs">
+      <button class="rtab on" data-r="cal-view">Kalender</button>
+      <button class="rtab" data-r="home-view">Zuhause</button>
+    </div>
+    <div id="cal-view">
+      <div class="cal-head">
+        <button class="btn" id="cal-prev">&#8249;</button>
+        <h2 id="cal-title"></h2>
+        <div style="display:flex;gap:6px">
+          <button class="btn small" id="cal-today">Heute</button>
+          <button class="btn" id="cal-next">&#8250;</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div id="cal-info"></div>
+    </div>
+    <div id="home-view">
+      <div id="home-msg">Lade Geräte…</div>
+      <div id="home-list"></div>
+    </div>
+  </section>
+
+  <section class="card" id="multi">
+    <div class="tabs">
+      <button class="tab on" data-v="weather-view">Wetter</button>
+      <button class="tab" data-v="timer-view">Timer</button>
+      <button class="tab" data-v="sys-view">Pi</button>
+      <button class="tab" data-v="pc-view">PC</button>
+    </div>
+    <div id="weather-view" style="display:flex;flex-direction:column;height:100%">
+      <div class="label" id="w-place">Wetter</div>
+      <div class="w-now">
+        <div class="w-icon" id="w-icon">…</div>
+        <div class="w-temp" id="w-temp">--°</div>
+        <div>
+          <div class="w-desc" id="w-desc">Lade Wetter…</div>
+          <div class="w-meta" id="w-meta"></div>
+        </div>
+      </div>
+      <div class="w-home" id="w-home"></div>
+      <div class="w-days" id="w-days"></div>
+    </div>
+
+    <div id="timer-view">
+      <div class="label">Timer</div>
+      <div id="timer-disp">00:00</div>
+      <div class="t-row">
+        <button class="btn small" data-add="60">+1 min</button>
+        <button class="btn small" data-add="300">+5 min</button>
+        <button class="btn small" data-add="600">+10 min</button>
+        <button class="btn small" data-add="1800">+30 min</button>
+      </div>
+      <div class="t-row">
+        <button class="btn" id="t-start">Start</button>
+        <button class="btn" id="t-reset">Reset</button>
+      </div>
+    </div>
+
+    <div id="sys-view">
+      <div class="label">Raspberry Pi</div>
+      <div class="bar-row"><span>Temperatur</span><div class="bar"><i id="b-temp"></i></div><b id="v-temp">–</b></div>
+      <div class="bar-row"><span>CPU</span><div class="bar"><i id="b-cpu"></i></div><b id="v-cpu">–</b></div>
+      <div class="bar-row"><span>RAM</span><div class="bar"><i id="b-ram"></i></div><b id="v-ram">–</b></div>
+      <div class="bar-row"><span>Speicher</span><div class="bar"><i id="b-disk"></i></div><b id="v-disk">–</b></div>
+      <div id="sys-up"></div>
+    </div>
+
+    <div id="pc-view">
+      <div class="label" id="pc-name">PC</div>
+      <div id="pc-off">PC nicht erreichbar – läuft LibreHardwareMonitor mit Webserver?</div>
+      <div id="pc-on">
+        <div class="bar-row"><span>CPU</span><div class="bar"><i id="b-pccpu"></i></div><b id="v-pccpu">–</b></div>
+        <div class="bar-row"><span>CPU-Temp</span><div class="bar"><i id="b-pctemp"></i></div><b id="v-pctemp">–</b></div>
+        <div class="bar-row"><span>RAM</span><div class="bar"><i id="b-pcram"></i></div><b id="v-pcram">–</b></div>
+        <div class="bar-row pc-gpu"><span>GPU</span><div class="bar"><i id="b-pcgpu"></i></div><b id="v-pcgpu">–</b></div>
+        <div class="bar-row pc-gpu"><span>GPU-Temp</span><div class="bar"><i id="b-pcgtemp"></i></div><b id="v-pcgtemp">–</b></div>
+        <div id="pc-info"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="obs">
+  <div class="obs-head">
+    <button class="btn" id="obs-back">‹ Zurück</button>
+    <h2>🎬 OBS</h2>
+    <span class="pill" id="obs-rec-pill" style="display:none"></span>
+    <span class="pill" id="obs-state">Getrennt</span>
+  </div>
+  <div class="obs-body">
+    <section class="card">
+      <div class="label">Szenen</div>
+      <div id="obs-scenes"><div id="obs-msg">Verbinde mit OBS …</div></div>
+    </section>
+    <section class="card">
+      <div class="label">Steuerung</div>
+      <div id="obs-ctl">
+        <button class="obs-b" id="obs-rec" disabled>● Aufnahme starten</button>
+        <button class="obs-b" id="obs-rb" disabled>Replaypuffer starten</button>
+        <button class="obs-b" id="obs-save" disabled>⬇ Replay speichern</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="night"><div class="t" id="n-time"></div><svg id="n-analog" class="analog" viewBox="0 0 200 200"></svg><div class="d">Antippen zum Beenden</div></div>
+
+<div id="settings">
+  <div class="set-head">
+    <button class="btn" id="set-close">‹ Zurück</button>
+    <h2>⚙ Einstellungen</h2>
+    <span class="pill" id="set-status"></span>
+  </div>
+  <div class="set-body">
+    <nav class="set-nav">
+      <button data-page="design" class="on">🎨 Design</button>
+      <button data-page="layout">🧩 Kacheln</button>
+      <button data-page="wetter">⛅ Wetter</button>
+      <button data-page="zuhause">🏠 Zuhause</button>
+      <button data-page="obs">🎬 OBS</button>
+      <button data-page="pc">🖥️ PC</button>
+      <button data-page="info">ℹ️ Hilfe</button>
+    </nav>
+    <div class="set-main" id="set-main">
+
+      <div class="spage" id="sec-design">
+        <div class="field">
+          <div class="sub">Sprache / Language</div>
+          <div class="seg">
+            <button class="btn small" data-lang="de">Deutsch</button>
+            <button class="btn small" data-lang="en">English</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="sub">Farbschema</div>
+          <div class="opt-row">
+            <button class="theme-opt" data-theme="dark" style="background:#181d25;color:#e8ecf2">Dark
+              <span class="sw"><i style="background:#0e1116"></i><i style="background:#202734"></i><i style="background:#8b95a5"></i></span></button>
+            <button class="theme-opt" data-theme="oled" style="background:#000;color:#d6d6d6;box-shadow:inset 0 0 0 1px #222">OLED
+              <span class="sw"><i style="background:#000;outline:1px solid #333"></i><i style="background:#0b0b0b;outline:1px solid #333"></i><i style="background:#6e6e6e"></i></span></button>
+            <button class="theme-opt" data-theme="nord" style="background:#3b4252;color:#eceff4">Nord
+              <span class="sw"><i style="background:#2e3440"></i><i style="background:#434c5e"></i><i style="background:#a3adc2"></i></span></button>
+            <button class="theme-opt" data-theme="light" style="background:#fff;color:#1b2230">Hell
+              <span class="sw"><i style="background:#e9edf2"></i><i style="background:#eef1f5;outline:1px solid #ddd"></i><i style="background:#667085"></i></span></button>
+          </div>
+          <p class="help" data-en="Base colors of the interface. &lt;b&gt;OLED&lt;/b&gt; uses true black – saves power and protects OLED screens from burn-in.">Grundfarben der Oberfläche. <b>OLED</b> nutzt echtes Schwarz – spart Strom und schützt OLED-Bildschirme vor Einbrennen.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Akzentfarbe</div>
+          <div class="acc-row" id="acc-row"></div>
+          <p class="help" data-en="Color for active buttons, today&#x27;s date and devices that are switched on.">Farbe für aktive Knöpfe, den heutigen Tag und eingeschaltete Geräte.</p>
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <div class="sub">Uhr</div>
+            <div class="seg">
+              <button class="btn small" data-clock="digital">Digital</button>
+              <button class="btn small" data-clock="analog">Analog</button>
+            </div>
+            <p class="help" data-en="Digits or clock hands – also used for night mode.">Ziffern oder Zeigeruhr – gilt auch für den Nachtmodus.</p>
+          </div>
+          <div class="field">
+            <div class="sub">Automatisch</div>
+            <div class="toggle-row"><button class="btn small" id="auto-oled" style="flex:1">Nachts OLED: aus</button></div>
+            <p class="help" data-en="Switches to the dark OLED scheme automatically from 10 pm to 6 am.">Wechselt von 22 bis 6 Uhr automatisch auf das dunkle OLED-Schema.</p>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <div class="sub">Sekunden</div>
+            <div class="seg">
+              <button class="btn small" data-sec="1">An</button>
+              <button class="btn small" data-sec="0">Aus</button>
+            </div>
+            <p class="help" data-en="Seconds next to the time, or the second hand.">Sekunden neben der Uhrzeit bzw. Sekundenzeiger.</p>
+          </div>
+          <div class="field">
+            <div class="sub">Schrift</div>
+            <div class="seg">
+              <button class="btn small" data-bold="0">Normal</button>
+              <button class="btn small" data-bold="1" style="font-weight:700">Fett</button>
+            </div>
+            <p class="help" data-en="Bold text is easier to read from a distance.">Fette Schrift ist aus größerer Entfernung besser lesbar.</p>
+          </div>
+        </div>
+        <div class="field">
+          <div class="sub">Skalierung</div>
+          <div class="seg" id="scale-row"></div>
+          <p class="help" data-en="Makes everything bigger or smaller – useful on screens other than 1024 × 600.">Macht alles größer oder kleiner – praktisch bei anderen Bildschirmgrößen als 1024 × 600.</p>
+        </div>
+      </div>
+
+      <div class="spage" id="sec-layout">
+        <div class="field">
+          <div class="sub">Kacheln anordnen</div>
+          <button class="btn wide" id="lay-edit">✋ Kacheln verschieben</button>
+          <p class="help" data-en="Opens the start page in edit mode. Tap one tile, then another – they swap places. You can also drag a tile onto another one. &lt;b&gt;Done&lt;/b&gt; at the top saves the layout.">Öffnet die Startseite im Bearbeiten-Modus. Erst eine Kachel antippen, dann die andere – die beiden tauschen den Platz.
+            Man kann eine Kachel auch direkt auf eine andere ziehen. Mit <b>Fertig</b> oben wird gespeichert.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Große Kachel</div>
+          <div class="seg">
+            <button class="btn small" data-big="left">Links</button>
+            <button class="btn small" data-big="right">Rechts</button>
+          </div>
+          <p class="help" data-en="Which side the large, tall tile is on. The two small tiles go to the other side.">Auf welcher Seite die große, hohe Kachel steht. Die beiden kleinen kommen auf die andere Seite.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Zurücksetzen</div>
+          <button class="btn wide" id="lay-reset">↺ Standard-Anordnung</button>
+          <p class="help" data-en="Clock top left, weather bottom left, calendar/home large on the right.">Uhr oben links, Wetter unten links, Kalender/Zuhause groß rechts.</p>
+        </div>
+      </div>
+
+      <div class="spage" id="sec-wetter">
+        <div class="field">
+          <div class="sub">Aktueller Ort</div>
+          <div class="cur-val" id="w-cur"></div>
+        </div>
+        <div class="field">
+          <div class="sub">Ort suchen</div>
+          <div class="in-row"><input type="text" id="w-q" placeholder="z. B. Frankfurt (Oder)" autocomplete="off" data-enter="w-search"><button class="btn" id="w-search">Suchen</button></div>
+          <div id="w-res"></div>
+          <p class="help" data-en="Enter a city or town, tap &lt;b&gt;Search&lt;/b&gt;, then tap the right result – it is applied immediately. Weather data comes free from Open-Meteo, no account or API key needed.">Stadt oder Ort eingeben und <b>Suchen</b> tippen, dann den richtigen Treffer antippen – er wird sofort übernommen.
+            Die Wetterdaten kommen kostenlos von Open-Meteo, ein Konto oder API-Schlüssel ist nicht nötig.</p>
+        </div>
+      </div>
+
+      <div class="spage" id="sec-zuhause">
+        <div class="field">
+          <div class="sub">Homebridge-Adresse</div>
+          <input type="text" id="hb-url" autocomplete="off">
+          <p class="help" data-en="Address of the Homebridge UI. If Homebridge runs on this Pi, keep &lt;b&gt;http://127.0.0.1:8581&lt;/b&gt;.">Adresse der Homebridge-Oberfläche. Läuft Homebridge auf diesem Pi, bleibt sie <b>http://127.0.0.1:8581</b>.</p>
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <div class="sub">Benutzername</div>
+            <input type="text" id="hb-user" autocomplete="off">
+          </div>
+          <div class="field">
+            <div class="sub">Passwort</div>
+            <input type="password" id="hb-pass" autocomplete="off">
+          </div>
+        </div>
+        <p class="help" data-en="Login of the Homebridge UI. Tip: create a separate user just for the dashboard under &lt;b&gt;Users&lt;/b&gt; in Homebridge. The password stays on the Pi and is never shown – leave the field empty to keep the old password.">Login der Homebridge-Oberfläche. Tipp: In Homebridge unter <b>Benutzer</b> einen eigenen Benutzer nur fürs Dashboard anlegen.
+          Das Passwort bleibt auf dem Pi und wird nie angezeigt – Feld leer lassen = altes Passwort behalten.</p>
+        <div class="in-row"><button class="btn wide" id="hb-save">💾 Speichern &amp; verbinden</button></div>
+        <div class="test-res" id="hb-res"></div>
+        <div class="field" id="hb-dev-box" style="display:none">
+          <div class="sub">Geräte im Tab „Zuhause“</div>
+          <div id="hb-dev"></div>
+          <p class="help" data-en="Tap = show yes/no, use ▲ ▼ to change the order. If no device is selected, all devices are shown grouped by room. Cameras and alarm systems are never shown on purpose.">Antippen = anzeigen ja/nein, mit ▲ ▼ die Reihenfolge ändern. Ist kein Gerät gewählt, werden alle nach Räumen sortiert angezeigt.
+            Kameras und Alarmanlagen werden bewusst nie angezeigt.</p>
+          <div class="sub" style="margin-top:12px">Raumtemperatur unter dem Wetter</div>
+          <div id="hb-clim"></div>
+          <p class="help" data-en="This sensor is shown in the weather tile as “Home 21.5 °C · 💧 40 %”.">Dieser Sensor erscheint im Wetter als „Zuhause 21.5 °C · 💧 40 %“.</p>
+          <button class="btn wide" id="hb-dev-save">💾 Auswahl speichern</button>
+        </div>
+      </div>
+
+      <div class="spage" id="sec-obs">
+        <div class="two-col">
+          <div class="field">
+            <div class="sub">PC-Adresse (IP)</div>
+            <input type="text" id="obs-host" placeholder="z. B. 192.168.1.50" autocomplete="off">
+          </div>
+          <div class="field">
+            <div class="sub">Port</div>
+            <input type="text" id="obs-port" inputmode="numeric" autocomplete="off">
+          </div>
+        </div>
+        <p class="help" data-en="IP address of the PC running OBS. On the PC: open a command prompt, type &lt;b&gt;ipconfig&lt;/b&gt; → “IPv4 Address”. The port is usually &lt;b&gt;4455&lt;/b&gt;.">IP-Adresse des PCs, auf dem OBS läuft. Am PC: Eingabeaufforderung öffnen, <b>ipconfig</b> eingeben → „IPv4-Adresse“. Der Port ist normalerweise <b>4455</b>.</p>
+        <div class="field">
+          <div class="sub">Passwort</div>
+          <input type="password" id="obs-pass" autocomplete="off">
+          <p class="help" data-en="In OBS: &lt;b&gt;Tools → WebSocket Server Settings&lt;/b&gt; → “Enable WebSocket server” → &lt;b&gt;Show Connect Info&lt;/b&gt;. Leave empty to keep the old password. Port 4455 must be allowed for the Pi in the Windows firewall.">In OBS: <b>Werkzeuge → WebSocket-Server-Einstellungen</b> → „WebSocket-Server aktivieren“ → <b>Verbindungsinformationen anzeigen</b>.
+            Leer lassen = altes Passwort behalten. In der Windows-Firewall muss Port 4455 für den Pi erlaubt sein.</p>
+        </div>
+        <div class="in-row"><button class="btn wide" id="obs-save">💾 Speichern &amp; verbinden</button></div>
+        <div class="test-res" id="obs-res"></div>
+        <div class="field" id="obs-sc-box" style="display:none">
+          <div class="sub">Szenen auf der OBS-Seite</div>
+          <div id="obs-sc"></div>
+          <p class="help" data-en="Tap = show yes/no, use ▲ ▼ to change the order. If no scene is selected, all scenes are shown in OBS order. New scenes appear here automatically.">Antippen = anzeigen ja/nein, mit ▲ ▼ die Reihenfolge ändern. Ist keine Szene gewählt, erscheinen alle in der Reihenfolge aus OBS.
+            Neu angelegte Szenen tauchen hier automatisch zur Auswahl auf.</p>
+          <button class="btn wide" id="obs-sc-save">💾 Auswahl speichern</button>
+        </div>
+      </div>
+
+      <div class="spage" id="sec-pc">
+        <div class="two-col">
+          <div class="field">
+            <div class="sub">PC-Adresse (IP)</div>
+            <input type="text" id="pc-host" placeholder="leer = PC-Tab aus" autocomplete="off">
+          </div>
+          <div class="field">
+            <div class="sub">Port</div>
+            <input type="text" id="pc-port" inputmode="numeric" autocomplete="off">
+          </div>
+        </div>
+        <p class="help" data-en="Shows the load of a Windows PC in the &lt;b&gt;PC&lt;/b&gt; tab. Start &lt;b&gt;LibreHardwareMonitor&lt;/b&gt; on the PC → &lt;b&gt;Options → Remote Web Server → Run&lt;/b&gt; (port 8085). Allow port 8085 for the Pi in the Windows firewall. Find the address with &lt;b&gt;ipconfig&lt;/b&gt;, as for OBS.">Zeigt die Auslastung eines Windows-PCs im Tab <b>PC</b>. Dafür auf dem PC <b>LibreHardwareMonitor</b> starten →
+          <b>Options → Remote Web Server → Run</b> (Port 8085). In der Windows-Firewall Port 8085 für den Pi freigeben.
+          Adresse wie bei OBS über <b>ipconfig</b> herausfinden.</p>
+        <div class="in-row"><button class="btn wide" id="pc-save">💾 Speichern &amp; testen</button></div>
+        <div class="test-res" id="pc-res"></div>
+      </div>
+
+      <div class="spage" id="sec-info">
+        <div class="field">
+          <div class="sub">Bedienung</div>
+          <p class="help big" data-en="• &lt;b&gt;Tap the clock&lt;/b&gt; → night mode (dim red clock), tap again to exit.&lt;br&gt;• &lt;b&gt;Calendar&lt;/b&gt;: swipe or ‹ › for other months, tap a day for details.&lt;br&gt;• &lt;b&gt;Home&lt;/b&gt;: tap a device = on/off, drag the bar = brightness.&lt;br&gt;• &lt;b&gt;🎬 OBS&lt;/b&gt; top right: scenes, recording and replay.&lt;br&gt;• With a mouse: the pointer hides after 15 s without movement.">
+            • <b>Uhr antippen</b> → Nachtmodus (dunkle rote Uhr), nochmal tippen zum Beenden.<br>
+            • <b>Kalender</b>: wischen oder ‹ › für andere Monate, Tag antippen für Infos.<br>
+            • <b>Zuhause</b>: Gerät antippen = an/aus, Balken ziehen = Helligkeit.<br>
+            • <b>🎬 OBS</b> oben rechts: Szenen, Aufnahme und Replay.<br>
+            • Mit Maus: Zeiger verschwindet nach 15 s ohne Bewegung.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Tastatur</div>
+          <p class="help big" data-en="Tapping an input field shows an on-screen keyboard at the bottom. With a real keyboard you can also type directly.">Beim Antippen eines Eingabefelds erscheint unten eine Bildschirmtastatur. Mit einer echten Tastatur kann man auch direkt tippen.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Neu laden</div>
+          <button class="btn wide" id="set-reload">⟳ Dashboard neu laden</button>
+          <p class="help" data-en="Reloads the page – helps if something hangs. Settings are kept.">Lädt die Seite neu – hilft, falls etwas hängt. Einstellungen bleiben erhalten.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="osk"></div>
+
+<script>document.write('<script src="/config.js?v=' + Date.now() + '"><\/script>');</script>
+<script>
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const CFG = window.DASH_CONFIG || { ortName: "Berlin", lat: 52.52, lon: 13.405 };
+/* Sprache: aus den Design-Einstellungen, sonst aus der Systemsprache */
+const LANG = (() => {
+  try { const d = JSON.parse(localStorage.getItem("design") || "{}"); if (d.lang === "de" || d.lang === "en") return d.lang; } catch (e) {}
+  return (navigator.language || "de").toLowerCase().startsWith("de") ? "de" : "en";
+})();
+document.documentElement.lang = LANG;
+const L = (de, en) => LANG === "en" ? en : de;
+const LOC = L("de-DE", "en-GB");
+
+/* ---------- Mauszeiger: sichtbar bei Mausbewegung, nach 15 s ausblenden ---------- */
+let cursorTimer = null;
+function showCursor() {
+  document.body.classList.remove("no-cursor");
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => document.body.classList.add("no-cursor"), 15000);
+}
+document.addEventListener("pointermove", e => { if (e.pointerType === "mouse") showCursor(); });
+document.addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") showCursor(); else document.body.classList.add("no-cursor");
+});
+document.body.classList.add("no-cursor");
+const WD = L(["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+const MONTHS = L(["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
+  ["January","February","March","April","May","June","July","August","September","October","November","December"]);
+
+/* ---------- Analoguhr ---------- */
+function buildAnalog(svg) {
+  let s = `<circle class="face" cx="100" cy="100" r="96"/>`;
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0, a = i * 6 * Math.PI / 180, r1 = big ? 80 : 86, r2 = 91;
+    s += `<line class="tick${big ? " big" : ""}" x1="${100 + r1 * Math.sin(a)}" y1="${100 - r1 * Math.cos(a)}" x2="${100 + r2 * Math.sin(a)}" y2="${100 - r2 * Math.cos(a)}"/>`;
+  }
+  [12, 3, 6, 9].forEach(n => { const a = n * 30 * Math.PI / 180;
+    s += `<text class="num" x="${100 + 66 * Math.sin(a)}" y="${100 - 66 * Math.cos(a)}">${n}</text>`; });
+  s += `<line class="h" x1="100" y1="112" x2="100" y2="52"/><line class="m" x1="100" y1="114" x2="100" y2="30"/>` +
+       `<line class="s" x1="100" y1="120" x2="100" y2="22"/><circle class="hub" cx="100" cy="100" r="4.5"/>`;
+  svg.innerHTML = s;
+  const [h, m, sec] = ["h", "m", "s"].map(c => svg.querySelector("." + c));
+  return n => {
+    const S = n.getSeconds(), M = n.getMinutes() + S / 60, H = (n.getHours() % 12) + M / 60;
+    h.setAttribute("transform", `rotate(${H * 30} 100 100)`);
+    m.setAttribute("transform", `rotate(${M * 6} 100 100)`);
+    sec.setAttribute("transform", `rotate(${S * 6} 100 100)`);
+  };
+}
+const analogMain = buildAnalog($("analog")), analogNight = buildAnalog($("n-analog"));
+
+/* ---------- Uhr ---------- */
+function tickClock() {
+  const n = new Date();
+  if (document.body.classList.contains("clock-analog")) {
+    analogMain(n);
+    if ($("night").style.display === "flex") analogNight(n);
+  }
+  $("time").innerHTML = `${pad(n.getHours())}:${pad(n.getMinutes())}<span class="sec">${pad(n.getSeconds())}</span>`;
+  $("n-time").textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  $("date").textContent = n.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const h = n.getHours();
+  $("greet").textContent = h < 5 || h >= 22 ? L("Gute Nacht", "Good night") : h < 11 ? L("Guten Morgen", "Good morning")
+    : h < 17 ? L("Guten Tag", "Good afternoon") : L("Guten Abend", "Good evening");
+  if (n.getHours() === 0 && n.getMinutes() === 0 && n.getSeconds() === 0) renderCal();
+}
+setInterval(tickClock, 1000); tickClock();
+
+$("clock").addEventListener("click", () => { if (document.body.classList.contains("editing")) return; $("night").style.display = "flex"; analogNight(new Date()); });
+$("night").addEventListener("click", () => $("night").style.display = "none");
+
+/* ---------- Design ---------- */
+const ACCENTS = { Blau: "#4fa3ff", Grün: "#3fcf8e", Orange: "#ff9f43", Lila: "#a78bfa", Rot: "#ff5d73", Türkis: "#22c3d6" };
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("design") || "{}"); } catch (e) { return {}; } },
+  set(v) { try { localStorage.setItem("design", JSON.stringify(v)); } catch (e) {} },
+};
+const DESIGN = Object.assign({ theme: "dark", accent: "#4fa3ff", autoOled: false, clock: "digital", scale: 100, seconds: true, bold: false }, store.get());
+const SCALES = [80, 90, 100, 110, 120, 130];
+function applyScale() {
+  const s = DESIGN.scale / 100, g = document.querySelector(".grid");
+  g.style.transform = s === 1 ? "" : `scale(${s})`;
+  g.style.width = `${window.innerWidth / s}px`;
+  g.style.height = `${window.innerHeight / s}px`;
+}
+window.addEventListener("resize", applyScale);
+function applyDesign() {
+  const h = new Date().getHours();
+  const theme = DESIGN.autoOled && (h >= 22 || h < 6) ? "oled" : DESIGN.theme;
+  document.documentElement.dataset.theme = theme;
+  // Bei OLED die Akzentfarbe etwas abdunkeln (weniger grell auf schwarz)
+  document.documentElement.style.setProperty("--accent", theme === "oled" ? DESIGN.accent + "cc" : DESIGN.accent);
+  document.querySelectorAll(".theme-opt").forEach(b => b.classList.toggle("on", b.dataset.theme === DESIGN.theme));
+  document.querySelectorAll(".acc").forEach(b => b.classList.toggle("on", b.dataset.c === DESIGN.accent));
+  $("auto-oled").textContent = `Nachts OLED: ${DESIGN.autoOled ? "an" : "aus"}`;
+  $("auto-oled").classList.toggle("on", DESIGN.autoOled);
+  document.body.classList.toggle("clock-analog", DESIGN.clock === "analog");
+  document.querySelectorAll("[data-clock]").forEach(b => b.classList.toggle("on", b.dataset.clock === DESIGN.clock));
+  document.querySelectorAll("[data-scale]").forEach(b => b.classList.toggle("on", +b.dataset.scale === DESIGN.scale));
+  document.body.classList.toggle("no-sec", !DESIGN.seconds);
+  document.body.classList.toggle("bold", DESIGN.bold);
+  document.querySelectorAll("[data-sec]").forEach(b => b.classList.toggle("on", (b.dataset.sec === "1") === DESIGN.seconds));
+  document.querySelectorAll("[data-bold]").forEach(b => b.classList.toggle("on", (b.dataset.bold === "1") === DESIGN.bold));
+  applyScale();
+  tickClock();
+}
+function saveDesign() { store.set(DESIGN); applyDesign(); }
+$("acc-row").innerHTML = Object.entries(ACCENTS).map(([n, c]) =>
+  `<button class="acc" data-c="${c}" style="background:${c}" aria-label="${n}"></button>`).join("");
+document.querySelectorAll(".theme-opt").forEach(b => b.addEventListener("click", () => { DESIGN.theme = b.dataset.theme; saveDesign(); }));
+document.querySelectorAll(".acc").forEach(b => b.addEventListener("click", () => { DESIGN.accent = b.dataset.c; saveDesign(); }));
+$("auto-oled").onclick = () => { DESIGN.autoOled = !DESIGN.autoOled; saveDesign(); };
+document.querySelectorAll("[data-clock]").forEach(b => b.addEventListener("click", () => { DESIGN.clock = b.dataset.clock; saveDesign(); }));
+document.querySelectorAll("[data-sec]").forEach(b => b.addEventListener("click", () => { DESIGN.seconds = b.dataset.sec === "1"; saveDesign(); }));
+document.querySelectorAll("[data-bold]").forEach(b => b.addEventListener("click", () => { DESIGN.bold = b.dataset.bold === "1"; saveDesign(); }));
+$("scale-row").innerHTML = SCALES.map(s => `<button class="btn small" data-scale="${s}">${s} %</button>`).join("");
+document.querySelectorAll("[data-scale]").forEach(b => b.addEventListener("click", () => { DESIGN.scale = +b.dataset.scale; saveDesign(); }));
+setInterval(applyDesign, 60 * 1000);
+applyDesign();
+
+/* ---------- Feiertage (bundesweit) ---------- */
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
+    f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+function holidays(y) {
+  const e = easter(y), add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const list = [
+    [new Date(y, 0, 1), L("Neujahr", "New Year's Day")], [add(e, -2), L("Karfreitag", "Good Friday")], [add(e, 1), L("Ostermontag", "Easter Monday")],
+    [new Date(y, 4, 1), L("Tag der Arbeit", "Labour Day")], [add(e, 39), L("Christi Himmelfahrt", "Ascension Day")], [add(e, 50), L("Pfingstmontag", "Whit Monday")],
+    [new Date(y, 9, 3), L("Tag der Deutschen Einheit", "German Unity Day")], [new Date(y, 11, 24), L("Heiligabend", "Christmas Eve")],
+    [new Date(y, 11, 25), L("1. Weihnachtstag", "Christmas Day")], [new Date(y, 11, 26), L("2. Weihnachtstag", "Boxing Day")], [new Date(y, 11, 31), L("Silvester", "New Year's Eve")],
+  ];
+  const map = {};
+  list.forEach(([d, n]) => map[`${d.getMonth()}-${d.getDate()}`] = n);
+  return map;
+}
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+}
+
+/* ---------- Kalender ---------- */
+let calY, calM, calSel = null;
+function resetCal() { const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); calSel = null; }
+function renderCal() {
+  const today = new Date(), hol = holidays(calY);
+  $("cal-title").textContent = `${MONTHS[calM]} ${calY}`;
+  const g = $("cal-grid"); g.innerHTML = "";
+  g.insertAdjacentHTML("beforeend", `<div class="wd">${L("KW", "Wk")}</div>` + L(["Mo","Di","Mi","Do","Fr","Sa","So"], ["Mo","Tu","We","Th","Fr","Sa","Su"]).map(w => `<div class="wd">${w}</div>`).join(""));
+  const first = new Date(calY, calM, 1);
+  const start = new Date(calY, calM, 1 - ((first.getDay() + 6) % 7));
+  for (let w = 0; w < 6; w++) {
+    const ws = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7);
+    g.insertAdjacentHTML("beforeend", `<div class="kw">${isoWeek(ws)}</div>`);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i);
+      const el = document.createElement("div");
+      el.className = "d";
+      el.textContent = d.getDate();
+      if (d.getMonth() !== calM) el.classList.add("other");
+      else {
+        if (i >= 5) el.classList.add("we");
+        if (hol[`${d.getMonth()}-${d.getDate()}`]) el.classList.add("hol");
+      }
+      if (d.toDateString() === today.toDateString()) el.classList.add("today");
+      if (calSel && d.toDateString() === calSel.toDateString()) el.classList.add("sel");
+      el.addEventListener("click", () => { calSel = d; calY = d.getFullYear(); calM = d.getMonth(); renderCal(); });
+      g.appendChild(el);
+    }
+  }
+  const s = calSel || today, hs = holidays(s.getFullYear())[`${s.getMonth()}-${s.getDate()}`];
+  const diff = Math.round((new Date(s.getFullYear(), s.getMonth(), s.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
+  const rel = diff === 0 ? L("heute", "today") : diff === 1 ? L("morgen", "tomorrow") : diff === -1 ? L("gestern", "yesterday")
+    : diff > 0 ? L(`in ${diff} Tagen`, `in ${diff} days`) : L(`vor ${-diff} Tagen`, `${-diff} days ago`);
+  $("cal-info").textContent = `${s.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })} · ${L("KW", "Wk")} ${isoWeek(s)} · ${rel}${hs ? " · " + hs : ""}`;
+}
+$("cal-prev").onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCal(); };
+$("cal-next").onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCal(); };
+$("cal-today").onclick = () => { resetCal(); renderCal(); };
+// Wischen im Kalender
+let tx = null;
+$("cal-grid").addEventListener("touchstart", e => tx = e.touches[0].clientX, { passive: true });
+$("cal-grid").addEventListener("touchend", e => {
+  if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (dx > 60) $("cal-prev").onclick(); else if (dx < -60) $("cal-next").onclick();
+});
+// Mausrad im Kalender blaettert Monate
+let wheelLock = 0;
+$("cal-view").addEventListener("wheel", e => {
+  e.preventDefault(); if (Date.now() < wheelLock) return; wheelLock = Date.now() + 250;
+  (e.deltaY > 0 ? $("cal-next") : $("cal-prev")).onclick();
+}, { passive: false });
+resetCal(); renderCal();
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll("#multi .tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#multi .tab").forEach(x => x.classList.toggle("on", x === b));
+  ["weather-view", "timer-view", "sys-view", "pc-view"].forEach(v => $(v).style.display = v === b.dataset.v ? "flex" : "none");
+  if (b.dataset.v === "sys-view") loadStats();
+  if (b.dataset.v === "pc-view") loadPc();
+}));
+
+/* ---------- Wetter (Open-Meteo, kein API-Key) ---------- */
+const WMO = {
+  0: ["☀️", "Klar"], 1: ["🌤️", "Überwiegend klar"], 2: ["⛅", "Teils bewölkt"], 3: ["☁️", "Bedeckt"],
+  45: ["🌫️", "Nebel"], 48: ["🌫️", "Reifnebel"], 51: ["🌦️", "Leichter Niesel"], 53: ["🌦️", "Niesel"], 55: ["🌧️", "Starker Niesel"],
+  56: ["🌧️", "Gefrierender Niesel"], 57: ["🌧️", "Gefrierender Niesel"], 61: ["🌦️", "Leichter Regen"], 63: ["🌧️", "Regen"],
+  65: ["🌧️", "Starker Regen"], 66: ["🌧️", "Eisregen"], 67: ["🌧️", "Eisregen"], 71: ["🌨️", "Leichter Schnee"], 73: ["🌨️", "Schnee"],
+  75: ["❄️", "Starker Schnee"], 77: ["🌨️", "Schneegriesel"], 80: ["🌦️", "Regenschauer"], 81: ["🌧️", "Regenschauer"],
+  82: ["⛈️", "Heftige Schauer"], 85: ["🌨️", "Schneeschauer"], 86: ["🌨️", "Schneeschauer"], 95: ["⛈️", "Gewitter"],
+  96: ["⛈️", "Gewitter mit Hagel"], 99: ["⛈️", "Gewitter mit Hagel"],
+};
+const WMO_EN = { 0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Rime fog", 51: "Light drizzle",
+  53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain",
+  66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers",
+  81: "Rain showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm with hail",
+  99: "Thunderstorm with hail" };
+const wmo = c => { const w = WMO[c] || ["❔", "–"]; return LANG === "en" ? [w[0], WMO_EN[c] || "–"] : w; };
+async function loadWeather() {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${CFG.lat}&longitude=${CFG.lon}` +
+      `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`;
+    const r = await fetch(url); const j = await r.json(); const c = j.current;
+    $("w-place").textContent = `${L("Wetter", "Weather")} · ${CFG.ortName}`;
+    $("w-icon").textContent = wmo(c.weather_code)[0];
+    $("w-temp").textContent = `${Math.round(c.temperature_2m)}°`;
+    $("w-desc").textContent = wmo(c.weather_code)[1];
+    $("w-meta").textContent = `${L("Gefühlt", "Feels like")} ${Math.round(c.apparent_temperature)}° · ${c.relative_humidity_2m}% · Wind ${Math.round(c.wind_speed_10m)} km/h`;
+    $("w-days").innerHTML = j.daily.time.map((t, i) => {
+      const d = new Date(t + "T12:00"), name = i === 0 ? L("Heute", "Today") : WD[d.getDay()];
+      return `<div class="w-day"><div class="n">${name}</div><div class="i">${wmo(j.daily.weather_code[i])[0]}</div>` +
+        `<div class="t">${Math.round(j.daily.temperature_2m_max[i])}° <span>${Math.round(j.daily.temperature_2m_min[i])}°</span></div>` +
+        `<div class="n">💧${j.daily.precipitation_probability_max[i] ?? 0}%</div></div>`;
+    }).join("");
+  } catch (e) {
+    $("w-desc").textContent = "Kein Wetter (offline?)";
+  }
+}
+loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
+
+// Raumklima aus Homebridge unter dem Wetter (Sensor-Name in config.js: homeClimate)
+async function loadHomeClimate() {
+  if (!CFG.homeClimate) { $("w-home").textContent = ""; return; }
+  try {
+    const d = await (await fetch("/api/hb")).json();
+    const s = d.ok && d.items.find(it => it.name.toLowerCase() === CFG.homeClimate.toLowerCase());
+    if (!s) { $("w-home").textContent = ""; return; }
+    const parts = [s.temp != null ? `${s.temp.toFixed(1)} °C` : null, s.humidity != null ? `💧 ${Math.round(s.humidity)} %` : null];
+    $("w-home").innerHTML = `<b>${L("Zuhause", "Home")}</b> ${parts.filter(Boolean).join(" · ")}`;
+  } catch (e) {}
+}
+loadHomeClimate(); setInterval(loadHomeClimate, 60 * 1000);
+
+/* ---------- Timer ---------- */
+let tLeft = 0, tEnd = null, tRing = false, audioCtx = null, beepIv = null;
+function fmt(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return (h ? h + ":" + pad(m) : pad(m)) + ":" + pad(s % 60); }
+function tRender() {
+  const rem = tEnd ? (tEnd - Date.now()) / 1000 : tLeft;
+  $("timer-disp").textContent = fmt(rem);
+  $("t-start").textContent = tEnd ? "Pause" : "Start";
+  if (tEnd && rem <= 0) { tEnd = null; tLeft = 0; startRing(); }
+}
+function beep() {
+  try { audioCtx = audioCtx || new AudioContext(); const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); g.gain.value = .3; o.start(); o.stop(audioCtx.currentTime + .3);
+  } catch (e) {}
+}
+function startRing() { tRing = true; $("timer-disp").classList.add("ring"); beep(); beepIv = setInterval(beep, 1000);
+  document.querySelector('.tab[data-v="timer-view"]').click(); $("night").style.display = "none"; }
+function stopRing() { tRing = false; $("timer-disp").classList.remove("ring"); clearInterval(beepIv); }
+document.querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => {
+  stopRing(); const add = +b.dataset.add; if (tEnd) tEnd += add * 1000; else tLeft += add; tRender(); }));
+$("t-start").onclick = () => { stopRing();
+  if (tEnd) { tLeft = (tEnd - Date.now()) / 1000; tEnd = null; } else if (tLeft > 0) tEnd = Date.now() + tLeft * 1000; tRender(); };
+$("t-reset").onclick = () => { stopRing(); tEnd = null; tLeft = 0; tRender(); };
+$("timer-disp").onclick = stopRing;
+setInterval(tRender, 250); tRender();
+
+/* ---------- System ---------- */
+function setBar(id, pct, txt, warn) {
+  $("b-" + id).style.width = Math.min(100, pct) + "%";
+  $("b-" + id).style.background = pct >= warn ? "var(--bad)" : pct >= warn * .8 ? "var(--warm)" : "var(--good)";
+  $("v-" + id).textContent = txt;
+}
+async function loadStats() {
+  try {
+    const s = await (await fetch("/api/stats")).json();
+    if (s.temp !== null) setBar("temp", s.temp, s.temp + " °C", 75);
+    setBar("cpu", s.cpu, s.cpu + " %", 90);
+    setBar("ram", s.ram, s.ram + " %", 90);
+    setBar("disk", s.disk, s.disk + " %", 90);
+    const d = Math.floor(s.uptime / 86400), h = Math.floor(s.uptime % 86400 / 3600), m = Math.floor(s.uptime % 3600 / 60);
+    $("sys-up").textContent = `${L("Läuft seit", "Up for")} ${d ? d + L(" T ", " d ") : ""}${h} h ${m} min`;
+  } catch (e) {}
+}
+setInterval(() => { if ($("sys-view").style.display === "flex") loadStats(); }, 3000);
+
+/* ---------- PC (LibreHardwareMonitor) ---------- */
+const r0 = v => v == null ? "–" : Math.round(v);
+async function loadPc() {
+  let p = { online: false };
+  try { p = await (await fetch("/api/pc")).json(); } catch (e) {}
+  $("pc-off").style.display = p.online ? "none" : "block";
+  $("pc-on").style.display = p.online ? "flex" : "none";
+  $("pc-off").textContent = p.unset ? "PC noch nicht eingerichtet – ⚙ Einstellungen → PC."
+    : "PC nicht erreichbar – läuft LibreHardwareMonitor mit Webserver?";
+  if (!p.online) { $("pc-name").textContent = "PC"; return; }
+  $("pc-name").textContent = p.cpu.name || "PC";
+  setBar("pccpu", p.cpu.load ?? 0, r0(p.cpu.load) + " %", 90);
+  setBar("pctemp", p.cpu.temp ?? 0, r0(p.cpu.temp) + " °C", 85);
+  setBar("pcram", p.ram.load ?? 0, r0(p.ram.load) + " %", 90);
+  const hasGpu = p.gpu.load != null || p.gpu.temp != null;
+  document.querySelectorAll(".pc-gpu").forEach(e => e.style.display = hasGpu ? "grid" : "none");
+  if (hasGpu) {
+    setBar("pcgpu", p.gpu.load ?? 0, r0(p.gpu.load) + " %", 95);
+    setBar("pcgtemp", p.gpu.temp ?? 0, r0(p.gpu.temp) + " °C", 83);
+  }
+  const ram = p.ram.used != null && p.ram.total ? `RAM ${p.ram.used.toFixed(1)} / ${p.ram.total.toFixed(0)} GB` : "";
+  const vram = p.gpu.vram_used != null && p.gpu.vram_total ? `VRAM ${(p.gpu.vram_used / 1024).toFixed(1)} / ${(p.gpu.vram_total / 1024).toFixed(0)} GB` : "";
+  $("pc-info").textContent = [p.gpu.name, ram, vram].filter(Boolean).join(" · ");
+}
+setInterval(() => { if ($("pc-view").style.display === "flex") loadPc(); }, 3000);
+
+/* ---------- Rechte Kachel: Kalender / Zuhause ---------- */
+document.querySelectorAll(".rtab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".rtab").forEach(x => x.classList.toggle("on", x === b));
+  ["cal-view", "home-view"].forEach(v => $(v).style.display = v === b.dataset.r ? "flex" : "none");
+  if (b.dataset.r === "home-view") loadHome();
+}));
+
+/* ---------- Zuhause (Homebridge) ---------- */
+const ICONS = { Lightbulb: "💡", Switch: "⏻", Outlet: "🔌", Fan: "🌀", Fanv2: "🌀", WindowCovering: "🪟",
+  Window: "🪟", Door: "🚪", TemperatureSensor: "🌡️", HumiditySensor: "💧" };
+const HB_ERR = {
+  nocred: "Homebridge ist noch nicht eingerichtet – ⚙ Einstellungen → Zuhause.",
+  login: "Anmeldung bei Homebridge fehlgeschlagen – Benutzer/Passwort unter ⚙ Einstellungen → Zuhause prüfen.",
+  offline: "Homebridge ist gerade nicht erreichbar.",
+};
+let homeBusy = false;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function hbSet(id, char, value) {
+  homeBusy = true;
+  try {
+    await fetch("/api/hb/set", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, char, value }) });
+  } catch (e) {}
+  homeBusy = false;
+  setTimeout(loadHome, 400);
+}
+
+function tileHtml(it) {
+  const ic = ICONS[it.type] || "•";
+  if (it.type === "Climate") {
+    const v = [it.temp != null ? `${it.temp.toFixed(1)} °C` : null, it.humidity != null ? `💧 ${Math.round(it.humidity)} %` : null]
+      .filter(Boolean).join("  ·  ");
+    return `<div class="tile sensor"><span class="ic">🌡️</span><span class="nm">${esc(it.name)}</span><span class="clim">${v}</span></div>`;
+  }
+  if (it.position != null) {
+    return `<div class="tile wide" data-id="${esc(it.id)}"><span class="ic">${ic}</span>
+      <span class="nm">${esc(it.name)}<br><span class="st">${it.position} % ${L("offen", "open")}</span></span>
+      <span class="ctl"><button class="btn" data-pos="100">▲</button><button class="btn" data-pos="stop">■</button><button class="btn" data-pos="0">▼</button></span></div>`;
+  }
+  const on = !!it.on, st = on ? (it.brightness != null ? `${L("An", "On")} · ${it.brightness} %` : "An") : "Aus";
+  const slider = it.brightness != null && on
+    ? `<div class="bri" data-bri style="--v:${it.brightness}%"><div class="bri-fill"></div><span class="bri-val">☀ ${it.brightness} %</span></div>` : "";
+  return `<div class="tile${on ? " on" : ""}${slider ? " has-bri" : ""}" role="button" data-id="${esc(it.id)}" data-char="${it.onChar || "On"}" data-on="${on ? 1 : 0}">
+    <span class="ic">${ic}</span><span class="nm">${esc(it.name)}</span><span class="st">${on ? "An" : "Aus"}</span>${slider}</div>`;
+}
+
+async function loadHome() {
+  if (homeBusy || $("home-view").style.display !== "flex") return;
+  if (briDrag) return;
+  let d;
+  try { d = await (await fetch("/api/hb")).json(); } catch (e) { d = { ok: false, error: "offline" }; }
+  if (!d.ok) { $("home-msg").style.display = "block"; $("home-msg").textContent = HB_ERR[d.error] || L("Fehler: ", "Error: ") + d.error; $("home-list").innerHTML = ""; return; }
+  // Auswahl aus config.js: nur diese Geraete, in dieser Reihenfolge, ohne Gruppen
+  const pick = (CFG.homeDevices || []).map(n => n.toLowerCase());
+  if (pick.length) {
+    const sel = pick.map(n => d.items.find(it => it.name.toLowerCase() === n)).filter(Boolean);
+    $("home-msg").style.display = sel.length ? "none" : "block";
+    if (!sel.length) $("home-msg").textContent = "Keines der ausgewählten Geräte gefunden.";
+    $("home-list").innerHTML = `<div class="tiles${sel.length <= 9 ? " big" : ""}">${sel.map(tileHtml).join("")}</div>`;
+    return;
+  }
+  $("home-msg").style.display = d.items.length ? "none" : "block";
+  if (!d.items.length) $("home-msg").textContent = "Keine schaltbaren Geräte gefunden.";
+  // nach Raum gruppieren (aus Homebridge UI); ohne Raum nach Geraetetyp
+  const CAT = { Lightbulb: "Licht", Outlet: "Steckdosen", Switch: "Schalter", Fan: "Ventilatoren", Fanv2: "Ventilatoren",
+    WindowCovering: "Rollos & Fenster", Window: "Rollos & Fenster", Door: "Türen", Climate: "Klima" };
+  const CAT_ORDER = ["Klima", "Licht", "Steckdosen", "Schalter", "Rollos & Fenster", "Ventilatoren", "Türen"];
+  const groups = {};
+  d.items.forEach(it => { const g = it.room || CAT[it.type] || "Geräte"; (groups[g] = groups[g] || []).push(it); });
+  const rank = g => { const i = CAT_ORDER.indexOf(g); return i < 0 ? -1 : i; };
+  const sorted = Object.fromEntries(Object.entries(groups).sort((a, b) => rank(a[0]) - rank(b[0])));
+  Object.keys(groups).forEach(k => delete groups[k]); Object.assign(groups, sorted);
+  const order = (a, b) => (a.position != null) - (b.position != null) || a.name.localeCompare(b.name, "de");
+  $("home-list").innerHTML = Object.entries(groups).map(([room, list]) =>
+    `<div class="room">${esc(room)}</div><div class="tiles">${list.sort(order).map(tileHtml).join("")}</div>`).join("");
+}
+
+$("home-list").addEventListener("click", e => {
+  const pos = e.target.closest("[data-pos]");
+  const tile = e.target.closest("[data-id]");
+  if (!tile || e.target.closest("[data-bri]") || Date.now() - briEnd < 400) return;
+  if (pos) {
+    const p = pos.dataset.pos;
+    const cur = parseInt(tile.querySelector(".st").textContent) || 0;
+    hbSet(tile.dataset.id, "TargetPosition", p === "stop" ? cur : +p);
+    return;
+  }
+  if (tile.dataset.char) {
+    tile.classList.add("busy");
+    const val = tile.dataset.on === "1" ? (tile.dataset.char === "Active" ? 0 : false) : (tile.dataset.char === "Active" ? 1 : true);
+    hbSet(tile.dataset.id, tile.dataset.char, val);
+  }
+});
+// Helligkeits-Balken: eigener Touch-/Maus-Slider (ziehen oder tippen)
+let briDrag = null, briEnd = 0;
+function briAt(el, x) {
+  const r = el.getBoundingClientRect();
+  const v = Math.max(1, Math.min(100, Math.round((x - r.left) / r.width * 100)));
+  el.style.setProperty("--v", v + "%");
+  el.querySelector(".bri-val").textContent = `☀ ${v} %`;
+  return v;
+}
+$("home-list").addEventListener("pointerdown", e => {
+  const el = e.target.closest("[data-bri]");
+  if (!el) return;
+  e.preventDefault();
+  briDrag = { el, id: el.closest("[data-id]").dataset.id, v: briAt(el, e.clientX) };
+  try { el.setPointerCapture(e.pointerId); } catch (_) {}
+});
+document.addEventListener("pointermove", e => {
+  if (briDrag) briDrag.v = briAt(briDrag.el, e.clientX);
+});
+function briStop() {
+  if (!briDrag) return;
+  const { id, v } = briDrag;
+  briDrag = null; briEnd = Date.now();
+  hbSet(id, "Brightness", v);
+}
+document.addEventListener("pointerup", briStop);
+document.addEventListener("pointercancel", briStop);
+setInterval(loadHome, 4000);
+
+// Einmal pro Nacht neu laden (gegen Speicherlecks)
+setInterval(() => { const n = new Date(); if (n.getHours() === 4 && n.getMinutes() === 0 && n.getSeconds() < 2) location.reload(); }, 1000);
+
+/* ---------- OBS-Steuerung (obs-websocket v5, in OBS 28+ eingebaut) ---------- */
+const obs = { ws: null, ok: false, err: "", n: 0, pend: {}, scenes: [], cur: "", rec: false, recMs: 0, recAt: 0,
+  rb: false, rbNa: false, saved: 0, retry: null };
+const obsVisible = () => $("obs").style.display === "flex";
+const fmtDur = ms => { const s = Math.floor(ms / 1000); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+
+function obsReq(type, data) {
+  return new Promise((res, rej) => {
+    if (!obs.ok) return rej("offline");
+    const id = "r" + (++obs.n);
+    obs.pend[id] = { res, rej };
+    obs.ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data || {} } }));
+    setTimeout(() => { if (obs.pend[id]) { delete obs.pend[id]; rej("timeout"); } }, 5000);
+  });
+}
+function obsRetry() { clearTimeout(obs.retry); obs.retry = setTimeout(obsConnect, obsVisible() ? 4000 : 30000); }
+
+async function obsConnect() {
+  clearTimeout(obs.retry);
+  if (obs.ws) return;
+  let info;
+  try { info = await (await fetch("/api/obs/info")).json(); } catch (e) { return obsRetry(); }
+  if (!info.host) { obs.err = "unset"; obsScenes(); obsCtl(); return; }
+  let ws;
+  try { ws = new WebSocket(`ws://${info.host}:${info.port}`); } catch (e) { return obsRetry(); }
+  obs.ws = ws;
+  ws.onmessage = async ev => {
+    const m = JSON.parse(ev.data), d = m.d || {};
+    if (m.op === 0) {                      // Hello -> Identify (mit Passwort-Hash vom Pi-Server)
+      const ident = { rpcVersion: 1, eventSubscriptions: 1 | 4 | 64 };   // General, Scenes, Outputs
+      if (d.authentication) {
+        if (!info.password) { obs.err = "nopw"; ws.close(); return; }
+        try {
+          ident.authentication = (await (await fetch("/api/obs/auth", { method: "POST",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.authentication) })).json()).auth;
+        } catch (e) { ws.close(); return; }
+      }
+      ws.send(JSON.stringify({ op: 1, d: ident }));
+    } else if (m.op === 2) {               // Identified
+      obs.ok = true; obs.err = ""; obsLoad();
+    } else if (m.op === 7) {               // Antwort
+      const p = obs.pend[d.requestId];
+      if (p) { delete obs.pend[d.requestId]; d.requestStatus.result ? p.res(d.responseData || {}) : p.rej(d.requestStatus.comment || "fehler"); }
+    } else if (m.op === 5) obsEvent(d.eventType, d.eventData || {});
+  };
+  ws.onclose = ev => {
+    if (ev.code === 4009) obs.err = "pw";
+    obs.ok = false; obs.ws = null; obs.pend = {};
+    obsScenes(); obsCtl(); obsRetry();
+  };
+}
+
+async function obsLoad() {
+  try {
+    const [sl, rs, rb] = await Promise.all([
+      obsReq("GetSceneList"), obsReq("GetRecordStatus"),
+      obsReq("GetReplayBufferStatus").catch(() => ({ outputActive: false, na: true }))]);
+    // OBS liefert die Szenen von unten nach oben -> umdrehen wie in der OBS-Liste
+    obs.scenes = sl.scenes.slice().sort((a, b) => b.sceneIndex - a.sceneIndex).map(s => s.sceneName);
+    obs.cur = sl.currentProgramSceneName;
+    obs.rec = rs.outputActive; obs.recMs = rs.outputDuration || 0; obs.recAt = Date.now();
+    obs.rb = rb.outputActive; obs.rbNa = !!rb.na;
+  } catch (e) {}
+  obsScenes(); obsCtl();
+}
+
+function obsEvent(type, d) {
+  if (type === "CurrentProgramSceneChanged") { obs.cur = d.sceneName; obsScenes(); }
+  else if (/^Scene(ListChanged|NameChanged|Created|Removed)$/.test(type)) obsLoad();
+  else if (type === "RecordStateChanged") {
+    if (d.outputActive && !obs.rec) { obs.recMs = 0; obs.recAt = Date.now(); }
+    obs.rec = d.outputActive; obsCtl();
+  }
+  else if (type === "ReplayBufferStateChanged") { obs.rb = d.outputActive; obs.rbNa = false; obsCtl(); }
+  else if (type === "ReplayBufferSaved") { obs.saved = Date.now(); obsCtl(); }
+}
+
+function obsScenes() {
+  const el = $("obs-scenes");
+  if (!obs.ok) {
+    el.style.gridTemplateColumns = "";
+    el.innerHTML = `<div id="obs-msg">${
+      obs.err === "pw" ? "OBS lehnt das Passwort ab.<br>Bitte unter ⚙ Einstellungen → OBS prüfen." :
+      obs.err === "nopw" ? "OBS verlangt ein Passwort.<br>Bitte unter ⚙ Einstellungen → OBS eintragen." :
+      obs.err === "unset" ? "OBS ist noch nicht eingerichtet.<br>⚙ Einstellungen → OBS." :
+      "OBS nicht erreichbar.<br>Läuft OBS mit aktiviertem WebSocket-Server?"}</div>`;
+    return;
+  }
+  const want = (CFG.obsScenes || []).filter(n => obs.scenes.includes(n));
+  const list = want.length ? want : obs.scenes;
+  el.style.gridTemplateColumns = list.length > 8 ? "1fr 1fr 1fr" : list.length <= 3 ? "1fr" : "1fr 1fr";
+  el.innerHTML = list.map(n =>
+    `<button class="obs-b${n === obs.cur ? " on" : ""}" data-scene="${esc(n)}">${esc(n)}</button>`).join("");
+}
+
+function obsCtl() {
+  const st = $("obs-state");
+  st.textContent = obs.ok ? "Verbunden" : obs.err === "unset" ? "Nicht eingerichtet" : obs.err ? "Kein Zugang" : "Getrennt";
+  st.className = "pill" + (obs.ok ? " ok" : "");
+  const live = obs.ok && obs.rec, dur = fmtDur(obs.recMs + Date.now() - obs.recAt);
+  $("obs-open").classList.toggle("live", live);
+  $("obs-open").textContent = live ? `● REC ${dur}` : "🎬 OBS";
+  $("obs-rec-pill").style.display = live ? "" : "none";
+  $("obs-rec-pill").className = "pill rec";
+  $("obs-rec-pill").textContent = `● REC ${dur}`;
+
+  const rec = $("obs-rec");
+  rec.disabled = !obs.ok;
+  rec.classList.toggle("rec", live);
+  rec.innerHTML = live ? `■ Aufnahme stoppen<span class="sm">${L("läuft seit", "running for")} ${dur}</span>` : "● Aufnahme starten";
+
+  const rb = $("obs-rb");
+  rb.disabled = !obs.ok || obs.rbNa;
+  rb.classList.toggle("on", obs.ok && obs.rb);
+  rb.innerHTML = obs.rbNa ? `Replaypuffer<span class="sm">in OBS nicht aktiviert</span>`
+    : obs.rb ? "Replaypuffer stoppen" : "Replaypuffer starten";
+
+  const sv = $("obs-save"), justSaved = Date.now() - obs.saved < 2000;
+  sv.disabled = !obs.ok || !obs.rb;
+  sv.classList.toggle("ok", justSaved);
+  sv.innerHTML = justSaved ? "✓ Gespeichert" : "⬇ Replay speichern";
+}
+
+$("obs-scenes").addEventListener("click", e => {
+  const b = e.target.closest("[data-scene]");
+  if (!b) return;
+  obs.cur = b.dataset.scene; obsScenes();              // sofort markieren
+  obsReq("SetCurrentProgramScene", { sceneName: b.dataset.scene }).catch(obsLoad);
+});
+$("obs-rec").onclick = () => obsReq("ToggleRecord").catch(() => {});
+$("obs-rb").onclick = () => obsReq("ToggleReplayBuffer").catch(() => {});
+$("obs-save").onclick = () => obsReq("SaveReplayBuffer").then(() => { obs.saved = Date.now(); obsCtl(); }).catch(() => {});
+$("obs-open").addEventListener("click", e => {
+  e.stopPropagation();
+  $("obs").style.display = "flex";
+  obsScenes(); obsCtl();
+  if (!obs.ws) obsConnect();
+});
+$("obs-back").onclick = () => $("obs").style.display = "none";
+setInterval(() => { if (obs.rec || Date.now() - obs.saved < 3000) obsCtl(); }, 1000);
+obsCtl(); obsConnect();
+/* ---------- Einstellungsseite ---------- */
+let SET = null, setPageCur = "design";
+const postJson = async (url, body) => (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body || {}) })).json();
+function setFlash(t) { $("set-status").textContent = t; $("set-status").className = "pill ok";
+  clearTimeout(setFlash.t); setFlash.t = setTimeout(() => $("set-status").textContent = "", 2500); }
+function testRes(id, cls, html) { $(id).className = "test-res " + cls; $(id).innerHTML = html; }
+
+async function openSettings(page) {
+  $("settings").style.display = "flex";
+  showPage(page || setPageCur);
+  try { SET = await (await fetch("/api/settings")).json(); fillSettings(); } catch (e) {}
+  if (setPageCur === "zuhause") hbDevices();
+}
+function closeSettings() { $("settings").style.display = "none"; oskHide(); }
+function showPage(p) {
+  setPageCur = p;
+  document.querySelectorAll(".set-nav button").forEach(b => b.classList.toggle("on", b.dataset.page === p));
+  document.querySelectorAll(".spage").forEach(s => s.classList.toggle("on", s.id === "sec-" + p));
+  $("set-main").scrollTop = 0;
+  if (p === "zuhause" && SET) hbDevices();
+  if (p === "obs") obsSceneSetup();
+}
+function fillSettings() {
+  if (!SET) return;
+  $("w-cur").textContent = `${SET.place.name}  (${(+SET.place.lat).toFixed(3)}, ${(+SET.place.lon).toFixed(3)})`;
+  $("hb-url").value = SET.homebridge.url; $("hb-user").value = SET.homebridge.username; $("hb-pass").value = "";
+  $("hb-pass").placeholder = SET.homebridge.passwordSet ? "●●●●●● gespeichert" : "Passwort";
+  $("obs-host").value = SET.obs.host; $("obs-port").value = SET.obs.port; $("obs-pass").value = "";
+  $("obs-pass").placeholder = SET.obs.passwordSet ? "●●●●●● gespeichert" : "Passwort (falls in OBS gesetzt)";
+  $("pc-host").value = SET.pc.host; $("pc-port").value = SET.pc.port;
+}
+async function saveSet(patch) {
+  SET = await postJson("/api/settings", patch);
+  if (SET.error) throw new Error(SET.error);
+  Object.assign(CFG, { ortName: SET.place.name, lat: SET.place.lat, lon: SET.place.lon,
+    homeDevices: SET.homeDevices, homeClimate: SET.homeClimate, obsScenes: SET.obsScenes });
+  obsScenes();
+  fillSettings(); setFlash("Gespeichert ✓");
+  loadWeather(); loadHomeClimate(); loadHome();
+}
+$("gear").addEventListener("click", e => { e.stopPropagation(); openSettings(); });
+$("set-close").onclick = closeSettings;
+document.querySelectorAll(".set-nav button").forEach(b => b.addEventListener("click", () => { oskHide(); showPage(b.dataset.page); }));
+$("set-reload").onclick = () => location.reload();
+
+// Wetter-Ort suchen (Open-Meteo Geocoding)
+let wHits = [];
+$("w-search").onclick = async () => {
+  const q = $("w-q").value.trim();
+  if (!q) return;
+  oskHide();
+  $("w-res").innerHTML = `<div class="msg">Suche …</div>`;
+  try {
+    const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${LANG}&format=json`)).json();
+    wHits = j.results || [];
+    $("w-res").innerHTML = wHits.length ? wHits.map((h, i) =>
+      `<button class="pick" data-i="${i}">${esc(h.name)}<small>${esc([h.admin1, h.country].filter(Boolean).join(", "))}</small></button>`).join("")
+      : `<div class="msg">Kein Ort gefunden – anders schreiben?</div>`;
+  } catch (e) { $("w-res").innerHTML = `<div class="msg">Suche nicht möglich (kein Internet?).</div>`; }
+};
+$("w-res").addEventListener("click", async e => {
+  const b = e.target.closest("[data-i]"); if (!b) return;
+  const h = wHits[+b.dataset.i];
+  await saveSet({ place: { name: h.name, lat: h.latitude, lon: h.longitude } }).catch(() => {});
+  $("w-res").innerHTML = ""; $("w-q").value = "";
+});
+
+// Homebridge
+$("hb-save").onclick = async () => {
+  oskHide();
+  testRes("hb-res", "", "Verbinde …");
+  try {
+    await saveSet({ homebridge: { url: $("hb-url").value.trim() || "http://127.0.0.1:8581",
+      username: $("hb-user").value.trim(), password: $("hb-pass").value } });
+  } catch (e) { return testRes("hb-res", "bad", "Speichern fehlgeschlagen."); }
+  hbDevices(await postJson("/api/test/hb"));
+};
+let devSel = [], climSel = "", devAll = [];
+async function hbDevices(d) {
+  if (!d) { try { d = await (await fetch("/api/hb")).json(); } catch (e) { d = { ok: false, error: "offline" }; } }
+  if (!d.ok) {
+    $("hb-dev-box").style.display = "none";
+    return testRes("hb-res", "bad", HB_ERR[d.error] || L("Fehler: ", "Error: ") + d.error);
+  }
+  testRes("hb-res", "ok", L(`Verbunden ✓ – ${d.items.length} Geräte gefunden.`, `Connected ✓ – ${d.items.length} devices found.`));
+  devAll = d.items;
+  devSel = (SET.homeDevices || []).filter(n => d.items.some(i => i.name === n));
+  climSel = SET.homeClimate || "";
+  $("hb-dev-box").style.display = "block";
+  renderDevs();
+}
+function renderDevs() {
+  const ctl = devAll.filter(i => i.type !== "Climate");
+  const rest = ctl.filter(i => !devSel.includes(i.name)).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const sel = devSel.map(n => ctl.find(i => i.name === n)).filter(Boolean);
+  $("hb-dev").innerHTML = [...sel, ...rest].map(i => {
+    const on = devSel.includes(i.name);
+    return `<div class="dev${on ? " on" : ""}" data-n="${esc(i.name)}"><span class="chk">${on ? "✓" : ""}</span>
+      <span class="ic">${ICONS[i.type] || "•"}</span><span class="nm">${esc(i.name)}</span>
+      ${on ? `<button class="btn" data-mv="-1">▲</button><button class="btn" data-mv="1">▼</button>` : ""}</div>`;
+  }).join("") || `<div class="help">Keine schaltbaren Geräte gefunden.</div>`;
+  const clim = devAll.filter(i => i.type === "Climate");
+  $("hb-clim").innerHTML = [`<button class="pick${!climSel ? " on" : ""}" data-c="">Keiner</button>`,
+    ...clim.map(i => `<button class="pick${climSel === i.name ? " on" : ""}" data-c="${esc(i.name)}">🌡️ ${esc(i.name)}` +
+      `<small>${i.temp != null ? i.temp.toFixed(1) + " °C" : ""}${i.humidity != null ? " · 💧 " + Math.round(i.humidity) + " %" : ""}</small></button>`)].join("");
+}
+$("hb-dev").addEventListener("click", e => {
+  const row = e.target.closest("[data-n]"); if (!row) return;
+  const n = row.dataset.n, mv = e.target.closest("[data-mv]");
+  if (mv) {
+    const i = devSel.indexOf(n), j = i + +mv.dataset.mv;
+    if (j >= 0 && j < devSel.length) [devSel[i], devSel[j]] = [devSel[j], devSel[i]];
+  } else devSel = devSel.includes(n) ? devSel.filter(x => x !== n) : [...devSel, n];
+  renderDevs();
+});
+$("hb-clim").addEventListener("click", e => {
+  const b = e.target.closest("[data-c]"); if (!b) return;
+  climSel = b.dataset.c; renderDevs();
+});
+$("hb-dev-save").onclick = () => saveSet({ homeDevices: devSel, homeClimate: climSel }).catch(() => setFlash("Fehler"));
+
+// OBS
+function obsReconnect() {
+  if (obs.ws) { obs.ws.onclose = null; try { obs.ws.close(); } catch (e) {} }
+  obs.ws = null; obs.ok = false; obs.err = ""; clearTimeout(obs.retry);
+  obsConnect();
+}
+$("obs-save").onclick = async () => {
+  oskHide();
+  const host = $("obs-host").value.trim();
+  try {
+    await saveSet({ obs: { host, port: +$("obs-port").value || 4455, password: $("obs-pass").value } });
+  } catch (e) { return testRes("obs-res", "bad", "Speichern fehlgeschlagen."); }
+  if (!host) { obsReconnect(); return testRes("obs-res", "", "Keine Adresse – OBS-Seite ist ausgeschaltet."); }
+  testRes("obs-res", "", "Verbinde …");
+  obsReconnect();
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    if (obs.ok) { clearInterval(iv); setTimeout(obsSceneSetup, 600); }
+    else if (obs.err === "pw" || obs.err === "nopw" || Date.now() - t0 > 7000) {
+      clearInterval(iv);
+      testRes("obs-res", "bad", obs.err === "pw" ? "OBS lehnt das Passwort ab." : obs.err === "nopw" ? "OBS verlangt ein Passwort." :
+        "OBS nicht erreichbar – läuft OBS, ist der WebSocket-Server aktiviert und Port 4455 in der Firewall frei?");
+    }
+  }, 400);
+};
+
+// Szenen-Auswahl fuer die OBS-Seite
+let scSel = [];
+function obsSceneSetup() {
+  if (!SET) return;
+  if (!obs.ok) {
+    $("obs-sc-box").style.display = "none";
+    if (obs.err === "unset") testRes("obs-res", "", "");
+    else testRes("obs-res", "bad", "Nicht mit OBS verbunden – erst Adresse/Passwort speichern. Die Szenen-Auswahl erscheint, sobald OBS läuft.");
+    return;
+  }
+  testRes("obs-res", "ok", L(`Verbunden ✓ – ${obs.scenes.length} Szenen gefunden.`, `Connected ✓ – ${obs.scenes.length} scenes found.`));
+  scSel = (SET.obsScenes || []).filter(n => obs.scenes.includes(n));
+  $("obs-sc-box").style.display = "block";
+  renderSc();
+}
+function renderSc() {
+  const rest = obs.scenes.filter(n => !scSel.includes(n));
+  $("obs-sc").innerHTML = [...scSel, ...rest].map(n => {
+    const on = scSel.includes(n);
+    return `<div class="dev${on ? " on" : ""}" data-n="${esc(n)}"><span class="chk">${on ? "✓" : ""}</span>
+      <span class="ic">🎬</span><span class="nm">${esc(n)}</span>
+      ${on ? `<button class="btn" data-mv="-1">▲</button><button class="btn" data-mv="1">▼</button>` : ""}</div>`;
+  }).join("") || `<div class="help">In OBS sind keine Szenen vorhanden.</div>`;
+}
+$("obs-sc").addEventListener("click", e => {
+  const row = e.target.closest("[data-n]"); if (!row) return;
+  const n = row.dataset.n, mv = e.target.closest("[data-mv]");
+  if (mv) {
+    const i = scSel.indexOf(n), j = i + +mv.dataset.mv;
+    if (j >= 0 && j < scSel.length) [scSel[i], scSel[j]] = [scSel[j], scSel[i]];
+  } else scSel = scSel.includes(n) ? scSel.filter(x => x !== n) : [...scSel, n];
+  renderSc();
+});
+$("obs-sc-save").onclick = () => saveSet({ obsScenes: scSel }).catch(() => setFlash("Fehler"));
+
+// PC (LibreHardwareMonitor)
+$("pc-save").onclick = async () => {
+  oskHide();
+  try { await saveSet({ pc: { host: $("pc-host").value.trim(), port: +$("pc-port").value || 8085 } }); }
+  catch (e) { return testRes("pc-res", "bad", "Speichern fehlgeschlagen."); }
+  testRes("pc-res", "", "Teste …");
+  const r = await postJson("/api/test/pc").catch(() => ({}));
+  if (r.unset) testRes("pc-res", "", "Keine Adresse – PC-Tab zeigt nur einen Hinweis.");
+  else if (r.ok) testRes("pc-res", "ok", `${L("Verbunden", "Connected")} ✓ – ${esc(r.cpu || "PC")}`);
+  else testRes("pc-res", "bad", "Nicht erreichbar – läuft LibreHardwareMonitor mit „Remote Web Server“? Firewall-Port 8085 frei?");
+};
+
+/* ---------- Kachel-Anordnung ---------- */
+const LAY_DEF = { slots: ["clock", "multi", "cal"], big: "right" };
+let LAY = (() => {
+  try {
+    const l = JSON.parse(localStorage.getItem("layout"));
+    if (l && Array.isArray(l.slots) && l.slots.length === 3 && new Set(l.slots).size === 3 &&
+        l.slots.every(x => LAY_DEF.slots.includes(x))) return { slots: l.slots, big: l.big === "left" ? "left" : "right" };
+  } catch (e) {}
+  return { slots: [...LAY_DEF.slots], big: "right" };
+})();
+const layCards = () => LAY.slots.map(id => $(id));
+function applyLayout() {
+  const small = LAY.big === "right" ? 1 : 2, big = 3 - small;
+  LAY.slots.forEach((id, i) => {
+    const el = $(id);
+    el.style.gridColumn = String(i < 2 ? small : big);
+    el.style.gridRow = i === 0 ? "2" : i === 1 ? "3" : "2 / span 2";
+    el.classList.toggle("small", i < 2);
+  });
+  document.querySelectorAll("[data-big]").forEach(b => b.classList.toggle("on", b.dataset.big === LAY.big));
+}
+function saveLayout() { try { localStorage.setItem("layout", JSON.stringify(LAY)); } catch (e) {} applyLayout(); }
+document.querySelectorAll("[data-big]").forEach(b => b.addEventListener("click", () => { LAY.big = b.dataset.big; saveLayout(); }));
+$("lay-reset").onclick = () => { LAY = { slots: [...LAY_DEF.slots], big: "right" }; saveLayout(); setFlash("Zurückgesetzt ✓"); };
+$("lay-edit").onclick = () => { closeSettings(); $("night").style.display = "none"; document.body.classList.add("editing"); };
+$("edit-done").onclick = () => { laySel(null); document.body.classList.remove("editing"); saveLayout(); };
+$("edit-mirror").onclick = () => { LAY.big = LAY.big === "right" ? "left" : "right"; saveLayout(); };
+let layDrag = null, laySelected = null;
+function laySel(c) { laySelected = c; layCards().forEach(k => k.classList.toggle("sel", k === c));
+  document.body.classList.toggle("has-sel", !!c); }
+function layAt(x, y, except) {
+  return layCards().find(k => { if (k === except) return false;
+    const r = k.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+}
+function laySwap(a, b) {
+  const i = LAY.slots.indexOf(a.id), j = LAY.slots.indexOf(b.id);
+  [LAY.slots[i], LAY.slots[j]] = [LAY.slots[j], LAY.slots[i]];
+  saveLayout();
+}
+document.querySelector(".grid").addEventListener("pointerdown", e => {
+  if (!document.body.classList.contains("editing")) return;
+  const c = e.target.closest(".grid > .card");
+  if (!c || c.id === "topbar") return;
+  e.preventDefault();
+  layDrag = { c, x: e.clientX, y: e.clientY, moved: false };
+}, true);
+document.addEventListener("pointermove", e => {
+  if (!layDrag) return;
+  const dx = e.clientX - layDrag.x, dy = e.clientY - layDrag.y;
+  if (!layDrag.moved && Math.hypot(dx, dy) < 30) return;   // kleines Wackeln beim Tippen = kein Ziehen
+  layDrag.moved = true;
+  const s = DESIGN.scale / 100;
+  layDrag.c.classList.add("drag");
+  layDrag.c.style.transform = `translate(${dx / s}px, ${dy / s}px)`;
+  const t = layAt(e.clientX, e.clientY, layDrag.c);
+  layCards().forEach(k => k.classList.toggle("target", k === t));
+});
+function layEnd(e, cancel) {
+  if (!layDrag) return;
+  const { c, moved } = layDrag; layDrag = null;
+  c.classList.remove("drag"); c.style.transform = "";
+  layCards().forEach(k => k.classList.remove("target"));
+  if (cancel) return;
+  if (moved) { const t = layAt(e.clientX, e.clientY, c); if (t) laySwap(c, t); laySel(null); }
+  else if (laySelected && laySelected !== c) { laySwap(laySelected, c); laySel(null); }
+  else laySel(laySelected === c ? null : c);
+}
+document.addEventListener("pointerup", e => layEnd(e));
+document.addEventListener("pointercancel", e => layEnd(e, true));
+applyLayout();
+
+/* ---------- Bildschirmtastatur (fuer Eingabefelder in den Einstellungen) ---------- */
+const OSK = {
+  abc: LANG === "en"
+    ? [[..."1234567890"], [..."qwertyuiop"], [..."asdfghjkl'"], ["⇧", ..."zxcvbnm", "-", ".", "⌫"], ["123", "@", " ", ":", "/", "_", "OK"]]
+    : [[..."1234567890ß"], [..."qwertzuiopü"], [..."asdfghjklöä"], ["⇧", ..."yxcvbnm", "-", ".", "⌫"], ["123", "@", " ", ":", "/", "_", "OK"]],
+  sym: [[..."1234567890"], [..."!\"§$%&()=?"], [..."+*#'~{}[]\\|"], [..."<>;,^°€`", "⌫"], ["abc", "@", " ", ":", "/", "_", "OK"]],
+};
+let oskLayer = "abc", oskShift = false, oskTarget = null;
+function oskRender() {
+  $("osk").innerHTML = OSK[oskLayer].map(r => `<div class="r">${r.map(k => {
+    const cls = k === " " ? "w6" : k.length > 1 || k === "⇧" || k === "⌫" ? "w2" : "";
+    const label = k === " " ? "Leertaste" : k === "OK" ? "✓ Fertig" : oskShift && k.length === 1 ? k.toUpperCase() : k;
+    return `<button class="${cls}${k === "⇧" && oskShift ? " on" : ""}" data-k="${esc(k)}">${esc(label)}</button>`;
+  }).join("")}</div>`).join("");
+}
+function oskShow(el) {
+  oskTarget = el; oskRender();
+  $("osk").style.display = "flex";
+  $("settings").style.paddingBottom = $("osk").offsetHeight + 8 + "px";
+  setTimeout(() => el.scrollIntoView({ block: "center" }), 50);
+}
+function oskHide() {
+  $("osk").style.display = "none"; $("settings").style.paddingBottom = "";
+  if (oskTarget) oskTarget.blur();
+  oskTarget = null;
+}
+function oskInsert(el, txt) {
+  const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s;
+  el.value = el.value.slice(0, s) + txt + el.value.slice(e);
+  try { el.setSelectionRange(s + txt.length, s + txt.length); } catch (_) {}
+}
+$("osk").addEventListener("pointerdown", e => {
+  const b = e.target.closest("[data-k]");
+  e.preventDefault();                     // Fokus bleibt im Eingabefeld
+  if (!b || !oskTarget) return;
+  const k = b.dataset.k, el = oskTarget;
+  if (k === "⇧") { oskShift = !oskShift; return oskRender(); }
+  if (k === "123" || k === "abc") { oskLayer = k === "123" ? "sym" : "abc"; return oskRender(); }
+  if (k === "OK") { const go = el.dataset.enter; oskHide(); if (go) $(go).click(); return; }
+  if (k === "⌫") {
+    const s = el.selectionStart ?? el.value.length, en = el.selectionEnd ?? s;
+    if (s !== en) oskInsert(el, "");
+    else if (s > 0) { el.value = el.value.slice(0, s - 1) + el.value.slice(s); try { el.setSelectionRange(s - 1, s - 1); } catch (_) {} }
+    return;
+  }
+  oskInsert(el, oskShift ? k.toUpperCase() : k);
+  if (oskShift) { oskShift = false; oskRender(); }
+});
+document.addEventListener("focusin", e => { if (e.target.matches("#settings input")) oskShow(e.target); });
+document.addEventListener("focusout", () => setTimeout(() => {
+  if (oskTarget && !(document.activeElement && document.activeElement.matches("#settings input"))) oskHide();
+}, 150));
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.matches("#settings input")) { const go = e.target.dataset.enter; oskHide(); if (go) $(go).click(); }
+});
+
+
+/* ---------- Englisch: feste Texte per Woerterbuch ersetzen (Geraete-, Szenen- und Ortsnamen bleiben) ---------- */
+const EN_TXT = {
+"Kachel antippen, dann die Ziel-Kachel antippen – oder direkt ziehen": "Tap a tile, then the target tile – or just drag it",
+"⇄ Seiten tauschen": "⇄ Swap sides",
+"✓ Fertig": "✓ Done",
+"Uhr antippen = Nachtmodus": "Tap clock = night mode",
+"Kalender": "Calendar",
+"Zuhause": "Home",
+"Heute": "Today",
+"Lade Geräte…": "Loading devices…",
+"Wetter": "Weather",
+"Lade Wetter…": "Loading weather…",
+"Temperatur": "Temperature",
+"Speicher": "Storage",
+"Pause": "Pause",
+"PC nicht erreichbar – läuft LibreHardwareMonitor mit Webserver?": "PC not reachable – is LibreHardwareMonitor running with its web server?",
+"PC noch nicht eingerichtet – ⚙ Einstellungen → PC.": "PC not set up yet – ⚙ Settings → PC.",
+"‹ Zurück": "‹ Back",
+"Getrennt": "Disconnected",
+"Szenen": "Scenes",
+"Verbinde mit OBS …": "Connecting to OBS …",
+"Steuerung": "Controls",
+"● Aufnahme starten": "● Start recording",
+"■ Aufnahme stoppen": "■ Stop recording",
+"Replaypuffer starten": "Start replay buffer",
+"Replaypuffer stoppen": "Stop replay buffer",
+"Replaypuffer": "Replay buffer",
+"in OBS nicht aktiviert": "not enabled in OBS",
+"⬇ Replay speichern": "⬇ Save replay",
+"✓ Gespeichert": "✓ Saved",
+"Antippen zum Beenden": "Tap to exit",
+"⚙ Einstellungen": "⚙ Settings",
+"🧩 Kacheln": "🧩 Tiles",
+"⛅ Wetter": "⛅ Weather",
+"🏠 Zuhause": "🏠 Home",
+"ℹ️ Hilfe": "ℹ️ Help",
+"Farbschema": "Color scheme",
+"Hell": "Light",
+"Akzentfarbe": "Accent color",
+"Uhr": "Clock",
+"Automatisch": "Automatic",
+"Nachts OLED: aus": "OLED at night: off",
+"Nachts OLED: an": "OLED at night: on",
+"Sekunden": "Seconds",
+"An": "On",
+"Aus": "Off",
+"Schrift": "Font",
+"Fett": "Bold",
+"Skalierung": "Scaling",
+"Kacheln anordnen": "Arrange tiles",
+"✋ Kacheln verschieben": "✋ Move tiles",
+"Große Kachel": "Large tile",
+"Links": "Left",
+"Rechts": "Right",
+"Zurücksetzen": "Reset",
+"↺ Standard-Anordnung": "↺ Default layout",
+"Aktueller Ort": "Current location",
+"Ort suchen": "Search location",
+"Suchen": "Search",
+"Homebridge-Adresse": "Homebridge address",
+"Benutzername": "Username",
+"Passwort": "Password",
+"💾 Speichern & verbinden": "💾 Save & connect",
+"💾 Speichern & testen": "💾 Save & test",
+"Geräte im Tab „Zuhause“": "Devices in the “Home” tab",
+"Raumtemperatur unter dem Wetter": "Room temperature below the weather",
+"💾 Auswahl speichern": "💾 Save selection",
+"PC-Adresse (IP)": "PC address (IP)",
+"Szenen auf der OBS-Seite": "Scenes on the OBS page",
+"Bedienung": "How to use",
+"Tastatur": "Keyboard",
+"Neu laden": "Reload",
+"⟳ Dashboard neu laden": "⟳ Reload dashboard",
+"z. B. Frankfurt (Oder)": "e.g. London",
+"z. B. 192.168.1.50": "e.g. 192.168.1.50",
+"leer = PC-Tab aus": "empty = PC tab off",
+"●●●●●● gespeichert": "●●●●●● saved",
+"Passwort (falls in OBS gesetzt)": "Password (if set in OBS)",
+"Kein Wetter (offline?)": "No weather (offline?)",
+"Homebridge ist noch nicht eingerichtet – ⚙ Einstellungen → Zuhause.": "Homebridge is not set up yet – ⚙ Settings → Home.",
+"Anmeldung bei Homebridge fehlgeschlagen – Benutzer/Passwort unter ⚙ Einstellungen → Zuhause prüfen.": "Homebridge login failed – check username/password under ⚙ Settings → Home.",
+"Homebridge ist gerade nicht erreichbar.": "Homebridge is not reachable right now.",
+"Keines der ausgewählten Geräte gefunden.": "None of the selected devices were found.",
+"Keine schaltbaren Geräte gefunden.": "No switchable devices found.",
+"Licht": "Lights",
+"Steckdosen": "Outlets",
+"Schalter": "Switches",
+"Ventilatoren": "Fans",
+"Rollos & Fenster": "Blinds & windows",
+"Türen": "Doors",
+"Klima": "Climate",
+"Geräte": "Devices",
+"OBS lehnt das Passwort ab.": "OBS rejected the password.",
+"Bitte unter ⚙ Einstellungen → OBS prüfen.": "Please check under ⚙ Settings → OBS.",
+"OBS verlangt ein Passwort.": "OBS requires a password.",
+"Bitte unter ⚙ Einstellungen → OBS eintragen.": "Please enter it under ⚙ Settings → OBS.",
+"OBS ist noch nicht eingerichtet.": "OBS is not set up yet.",
+"⚙ Einstellungen → OBS.": "⚙ Settings → OBS.",
+"OBS nicht erreichbar.": "OBS not reachable.",
+"Läuft OBS mit aktiviertem WebSocket-Server?": "Is OBS running with the WebSocket server enabled?",
+"Verbunden": "Connected",
+"Nicht eingerichtet": "Not set up",
+"Kein Zugang": "No access",
+"Gespeichert ✓": "Saved ✓",
+"Zurückgesetzt ✓": "Reset ✓",
+"Fehler": "Error",
+"Suche …": "Searching …",
+"Kein Ort gefunden – anders schreiben?": "No place found – try a different spelling?",
+"Suche nicht möglich (kein Internet?).": "Search not possible (no internet?).",
+"Verbinde …": "Connecting …",
+"Speichern fehlgeschlagen.": "Saving failed.",
+"Keiner": "None",
+"Keine Adresse – OBS-Seite ist ausgeschaltet.": "No address – the OBS page is off.",
+"OBS nicht erreichbar – läuft OBS, ist der WebSocket-Server aktiviert und Port 4455 in der Firewall frei?": "OBS not reachable – is OBS running, the WebSocket server enabled and port 4455 open in the firewall?",
+"Nicht mit OBS verbunden – erst Adresse/Passwort speichern. Die Szenen-Auswahl erscheint, sobald OBS läuft.": "Not connected to OBS – save address/password first. The scene selection appears once OBS is running.",
+"In OBS sind keine Szenen vorhanden.": "There are no scenes in OBS.",
+"Teste …": "Testing …",
+"Keine Adresse – PC-Tab zeigt nur einen Hinweis.": "No address – the PC tab only shows a hint.",
+"Nicht erreichbar – läuft LibreHardwareMonitor mit „Remote Web Server“? Firewall-Port 8085 frei?": "Not reachable – is LibreHardwareMonitor running with “Remote Web Server”? Is firewall port 8085 open?",
+"Leertaste": "Space"
+};
+function trTree(root) {
+  if (LANG !== "en") return;
+  const skip = n => n.parentElement && n.parentElement.closest(".nm, [data-scene], .pick[data-i], .cur-val, #pc-name, #w-place, #cal-title");
+  if (root.nodeType === 3) {
+    const t = root.nodeValue.trim();
+    if (t && EN_TXT[t] && !skip(root)) root.nodeValue = root.nodeValue.replace(t, EN_TXT[t]);
+    return;
+  }
+  if (root.nodeType !== 1) return;
+  if (root.placeholder && EN_TXT[root.placeholder]) root.placeholder = EN_TXT[root.placeholder];
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.nodeValue.trim();
+    if (t && EN_TXT[t] && !skip(n)) n.nodeValue = n.nodeValue.replace(t, EN_TXT[t]);
+  }
+  root.querySelectorAll("[placeholder]").forEach(e => { if (EN_TXT[e.placeholder]) e.placeholder = EN_TXT[e.placeholder]; });
+}
+if (LANG === "en") {
+  document.querySelectorAll("[data-en]").forEach(e => e.innerHTML = e.dataset.en);
+  trTree(document.body);
+  new MutationObserver(ms => ms.forEach(m => {
+    if (m.type === "attributes") { const e = m.target; if (EN_TXT[e.placeholder]) e.placeholder = EN_TXT[e.placeholder]; }
+    else m.addedNodes.forEach(trTree);
+  })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["placeholder"] });
+}
+document.querySelectorAll("[data-lang]").forEach(b => {
+  b.classList.toggle("on", b.dataset.lang === LANG);
+  b.addEventListener("click", () => {
+    if (b.dataset.lang === LANG) return;
+    DESIGN.lang = b.dataset.lang; store.set(DESIGN);
+    location.reload();
+  });
+});
+</script>
+</body>
+</html>

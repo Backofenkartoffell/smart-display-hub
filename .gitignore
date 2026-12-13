@@ -1,0 +1,7 @@
+settings.json
+settings.json.tmp
+homebridge.json
+obs.json
+__pycache__/
+*.pyc
+*.zip
