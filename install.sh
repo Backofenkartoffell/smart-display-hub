@@ -1,6 +1,8 @@
 #!/bin/bash
-# Smart Display Hub - installs the touch dashboard on a Raspberry Pi (Raspberry Pi OS with desktop, Bookworm/Trixie).
-# Installiert das Touch-Dashboard auf einem Raspberry Pi (Raspberry Pi OS mit Desktop, Bookworm/Trixie).
+# Smart Display Hub - installs the touch dashboard on Linux with a desktop
+# (tested on Raspberry Pi OS Trixie; apt, dnf, pacman and zypper are supported).
+# Installiert das Touch-Dashboard unter Linux mit Desktop
+# (getestet auf Raspberry Pi OS Trixie; apt, dnf, pacman und zypper werden unterstuetzt).
 #
 #   bash install.sh
 #
@@ -9,7 +11,7 @@
 #   2. Dateien nach ~/dashboard kopieren (vorhandene Einstellungen bleiben erhalten)
 #   3. Autostart beim Anmelden einrichten
 #   4. Bildschirmschoner/Abschalten des Bildschirms deaktivieren
-# Danach den Pi neu starten. Alles Weitere (Wetter-Ort, Homebridge, OBS, PC) wird
+# Danach neu starten. Alles Weitere (Wetter-Ort, Homebridge, OBS, PC) wird
 # direkt auf dem Bildschirm unter ⚙ Einstellungen eingerichtet.
 set -e
 
@@ -23,9 +25,24 @@ if [ "$(id -u)" = "0" ]; then
 fi
 
 echo "==> 1/4 Installing packages / Pakete installieren (sudo)"
-sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends \
-  python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 fonts-noto-color-emoji curl
+if command -v apt-get >/dev/null; then          # Debian, Ubuntu, Raspberry Pi OS, Mint ...
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends \
+    python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 fonts-noto-color-emoji curl
+elif command -v dnf >/dev/null; then            # Fedora
+  sudo dnf install -y python3 python3-gobject gtk3 webkit2gtk4.1 google-noto-emoji-color-fonts curl
+elif command -v pacman >/dev/null; then         # Arch, Manjaro
+  sudo pacman -S --needed --noconfirm python python-gobject gtk3 webkit2gtk-4.1 noto-fonts-emoji curl
+elif command -v zypper >/dev/null; then         # openSUSE
+  sudo zypper install -y python3 python3-gobject typelib-1_0-Gtk-3_0 typelib-1_0-WebKit2-4_1 google-noto-coloremoji-fonts curl
+else
+  echo "    Unknown package manager. Please install yourself / Bitte selbst installieren:"
+  echo "    python3, PyGObject (python3-gi), GTK 3, WebKit2GTK 4.1, an emoji font, curl"
+fi
+if ! python3 -c "import gi; gi.require_version('WebKit2', '4.1')" 2>/dev/null; then
+  echo "    WARNING: WebKit2GTK 4.1 for Python not found - the full-screen browser will not start."
+  echo "    WARNUNG: WebKit2GTK 4.1 fuer Python fehlt - der Vollbild-Browser startet nicht."
+fi
 
 echo "==> 2/4 Copying files / Dateien kopieren -> $DEST"
 mkdir -p "$DEST/www"
@@ -51,11 +68,15 @@ EOF
 echo "==> 4/4 Disabling screen blanking / Bildschirm nicht abschalten"
 if command -v raspi-config >/dev/null; then
   sudo raspi-config nonint do_blanking 1 || true
+elif command -v gsettings >/dev/null && gsettings list-schemas 2>/dev/null | grep -q org.gnome.desktop.session; then
+  gsettings set org.gnome.desktop.session idle-delay 0 || true
+  gsettings set org.gnome.desktop.screensaver lock-enabled false || true
 else
-  echo "    raspi-config not found - disable screen blanking yourself if needed."
+  echo "    Please turn off screen blanking / sleep in your desktop settings."
+  echo "    Bitte Bildschirmschoner/Abschalten in den Desktop-Einstellungen ausschalten."
 fi
 
 echo
-echo "Done! Reboot now / Fertig! Jetzt neu starten:   sudo reboot"
+echo "Done! Reboot now (or log out and in) / Fertig! Jetzt neu starten:   sudo reboot"
 echo "The dashboard opens full screen after boot. Tap ⚙ (top left) to set it up."
 echo "Das Dashboard startet danach im Vollbild. Einrichten: oben links auf ⚙ tippen."

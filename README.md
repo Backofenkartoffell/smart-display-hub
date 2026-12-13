@@ -2,11 +2,15 @@
 
 **English** · [Deutsch](README.de.md)
 
-A touch dashboard for a Raspberry Pi with an HDMI touch screen. It starts full screen at boot and shows a clock,
-weather, a calendar, a timer, and Pi and PC load. It also has smart-home control through Homebridge and an OBS remote
+A touch dashboard for Linux devices with a touch screen, such as a Raspberry Pi. It starts full screen at boot and shows
+a clock, weather, a calendar, a timer, and system and PC load. It also has smart-home control through Homebridge and an OBS remote
 that works like a stream deck. Everything is set up on the screen itself, and the interface is in English or German.
 
-Built for a Raspberry Pi 3 (1 GB) at 1024 × 600. It is light enough to run next to Homebridge.
+Light enough to run on a Raspberry Pi 3 next to Homebridge.
+
+> **Tested only on a Raspberry Pi 3 Model B (1 GB RAM) with Raspberry Pi OS Trixie and a 1024 × 600 touch screen.**
+> That setup is the recommended minimum. Other Linux systems with a desktop should work, but are untested.
+> If you run it somewhere else, feedback is welcome.
 
 ![Main screen](docs/main.png)
 
@@ -16,14 +20,14 @@ Built for a Raspberry Pi 3 (1 GB) at 1024 × 600. It is light enough to run next
 | **Settings on the screen** | **Move tiles** |
 | ![Settings](docs/settings.png) | ![Edit layout](docs/edit.png) |
 
-<sub>Screenshots use demo data. Open `www/index.html?demo` in a browser to try it without a Pi.</sub>
+<sub>Screenshots use demo data. Open `www/index.html?demo` in a browser to try it without installing anything.</sub>
 
 ## Features
 
 - **Clock**: digital or analog, optional seconds, night mode (dim red clock)
 - **Weather**: current weather and a 5-day forecast from [Open-Meteo](https://open-meteo.com) (no account or API key)
 - **Calendar**: week numbers and German public holidays; swipe to change months
-- **Timer**, **Pi stats** (temperature, CPU, RAM, storage)
+- **Timer**, **system stats** of the device itself (temperature, CPU, RAM, storage)
 - **PC stats** from a Windows PC running [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
 - **Home**: switch lights, outlets and blinds through [Homebridge](https://homebridge.io). Pick and order your devices, set
   brightness with a large slider, and show a room temperature sensor below the weather.
@@ -35,14 +39,22 @@ Built for a Raspberry Pi 3 (1 GB) at 1024 × 600. It is light enough to run next
 
 ## Requirements
 
-- Raspberry Pi 3 or newer with **Raspberry Pi OS with desktop** (Bookworm or Trixie), auto-login to the desktop (the default)
+- **Linux with a graphical desktop** and automatic login to the desktop, for example:
+  - Raspberry Pi OS with desktop: **tested on Trixie**, Bookworm should work too
+  - Debian, Ubuntu, Linux Mint, Fedora, Arch, openSUSE — untested; the installer supports apt, dnf, pacman and zypper
+- **Recommended minimum hardware:** Raspberry Pi 3 (1 GB RAM) or comparable
+- Python 3 with PyGObject, GTK 3 and WebKit2GTK 4.1 (installed by the installer)
+- Internet access (weather and package installation)
 - A touch screen, **1024 × 600 or larger recommended**. The layout scales automatically to any resolution
   (e.g. 1280 × 800, 1920 × 1080); the scaling option makes everything a bit bigger or smaller on top.
-- A good power supply (5 V / 2.5–3 A). Under-voltage makes everything slow.
+- On a Raspberry Pi: a good power supply (5 V / 2.5–3 A). Under-voltage makes everything slow.
+
+Windows and macOS are not supported: the local server reads system values from `/proc` and the full-screen browser
+uses WebKitGTK.
 
 ## Install
 
-On the Pi (via SSH or a terminal):
+On the device (via SSH or a terminal):
 
 ```bash
 git clone https://github.com/Backofenkartoffell/smart-display-hub.git
@@ -50,14 +62,14 @@ bash smart-display-hub/install.sh
 sudo reboot
 ```
 
-Without git, download the ZIP from GitHub, copy the folder to the Pi and run `bash install.sh` inside it.
+Without git, download the ZIP from GitHub, copy the folder to the device and run `bash install.sh` inside it.
 
 The installer:
 
-1. installs `python3-gi`, `gir1.2-webkit2-4.1` and the emoji font
+1. installs Python GObject, WebKit2GTK 4.1 and an emoji font with your package manager
 2. copies the files to `~/dashboard`
-3. adds an autostart entry
-4. turns off screen blanking
+3. adds an autostart entry (`~/.config/autostart`, works with most desktops)
+4. turns off screen blanking (Raspberry Pi OS and GNOME; on other desktops do it in the settings)
 
 To uninstall, run `bash ~/dashboard/uninstall.sh`.
 
@@ -74,17 +86,17 @@ Tap **⚙** in the top left. Every option has a short explanation next to it.
 | 🎬 OBS     | PC IP, port 4455, password, then the scenes to show                                   |
 | 🖥️ PC      | IP of the PC running LibreHardwareMonitor (port 8085)                                 |
 
-All settings are stored in `~/dashboard/settings.json` with permissions 600. Passwords stay on the Pi and are never
-sent to the page. For OBS, the Pi computes the login hash itself.
+All settings are stored in `~/dashboard/settings.json` with permissions 600. Passwords stay on the device and are never
+sent to the page. For OBS, the local server computes the login hash itself.
 
 ### Windows PC (OBS and PC stats)
 
 - **OBS**: Tools → WebSocket Server Settings → enable the server. The password is under *Show Connect Info*.
 - **LibreHardwareMonitor**: Options → Remote Web Server → Run.
-- **Firewall**: allow TCP 4455 (OBS) and 8085 (LibreHardwareMonitor) only from the Pi. Run this in PowerShell as administrator:
+- **Firewall**: allow TCP 4455 (OBS) and 8085 (LibreHardwareMonitor) only from the dashboard device. Run this in PowerShell as administrator:
 
   ```powershell
-  New-NetFirewallRule -DisplayName "Smart Display Hub" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <PI-IP> -Action Allow -Profile Private
+  New-NetFirewallRule -DisplayName "Smart Display Hub" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <DASHBOARD-IP> -Action Allow -Profile Private
   ```
 
 ## Files
@@ -107,7 +119,7 @@ The dashboard is designed for 1024 × 600 and scales up automatically, here at 1
 
 ## Tips
 
-- Always shut the Pi down before you unplug it (`sudo shutdown now`), or settings and Wi-Fi credentials can get lost.
+- Always shut the device down before you unplug it (`sudo shutdown now`), or settings and Wi-Fi credentials can get lost.
 - The server only listens on `127.0.0.1`, so other devices on the network can't reach it.
 
 ## License

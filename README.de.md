@@ -2,9 +2,13 @@
 
 [English](README.md) · **Deutsch**
 
-Touch-Dashboard für den Raspberry Pi mit HDMI-Touchbildschirm. Es startet beim Hochfahren im Vollbild und zeigt
-Uhr, Wetter, Kalender, Timer, Pi- und PC-Auslastung. Dazu kommen eine Smart-Home-Steuerung über Homebridge und eine OBS-Fernbedienung.
+Touch-Dashboard für Linux-Geräte mit Touchbildschirm, z. B. einen Raspberry Pi. Es startet beim Hochfahren im Vollbild und zeigt
+Uhr, Wetter, Kalender, Timer, System- und PC-Auslastung. Dazu kommen eine Smart-Home-Steuerung über Homebridge und eine OBS-Fernbedienung.
 Eingerichtet wird alles direkt am Bildschirm, die Oberfläche gibt es auf Deutsch und Englisch.
+
+> **Getestet nur auf einem Raspberry Pi 3 Model B (1 GB RAM) mit Raspberry Pi OS Trixie und einem 1024 × 600 Touchbildschirm.**
+> Das ist die empfohlene Mindest-Hardware. Andere Linux-Systeme mit Desktop sollten funktionieren, sind aber ungetestet.
+> Rückmeldungen dazu sind willkommen.
 
 ![Hauptansicht](docs/main-de.png)
 
@@ -14,20 +18,26 @@ Eingerichtet wird alles direkt am Bildschirm, die Oberfläche gibt es auf Deutsc
 | **Einstellungen am Bildschirm** | **Kacheln verschieben** |
 | ![Einstellungen](docs/settings.png) | ![Kacheln verschieben](docs/edit.png) |
 
-<sub>Die Bilder zeigen Beispieldaten. Mit `www/index.html?demo` im Browser kannst du es auch ohne Pi ausprobieren.</sub>
+<sub>Die Bilder zeigen Beispieldaten. Mit `www/index.html?demo` im Browser kannst du es auch ohne Installation ausprobieren.</sub>
 
 ## Voraussetzungen
 
-- Raspberry Pi 3 oder neuer mit **Raspberry Pi OS mit Desktop** (Bookworm oder Trixie)
-- Automatische Anmeldung am Desktop (Standard bei Raspberry Pi OS)
+- **Linux mit grafischem Desktop** und automatischer Anmeldung am Desktop, zum Beispiel:
+  - Raspberry Pi OS mit Desktop: **getestet mit Trixie**, Bookworm sollte auch gehen
+  - Debian, Ubuntu, Linux Mint, Fedora, Arch, openSUSE — ungetestet; der Installer kann apt, dnf, pacman und zypper
+- **Empfohlene Mindest-Hardware:** Raspberry Pi 3 (1 GB RAM) oder vergleichbar
+- Python 3 mit PyGObject, GTK 3 und WebKit2GTK 4.1 (installiert der Installer)
 - Internet (für Wetter und die Installation der Pakete)
 - Ein Touchbildschirm, **empfohlen 1024 × 600 oder größer**. Die Oberfläche passt sich automatisch an jede Auflösung an
   (z. B. 1280 × 800 oder 1920 × 1080); mit „Skalierung“ in den Einstellungen wird alles zusätzlich etwas größer oder kleiner.
-- Ein gutes Netzteil (5 V / 2,5–3 A). Bei Unterspannung blitzt oben rechts ein ⚡ auf.
+- Beim Raspberry Pi: ein gutes Netzteil (5 V / 2,5–3 A). Bei Unterspannung wird alles langsam.
+
+Windows und macOS werden nicht unterstützt: Der lokale Server liest Systemwerte aus `/proc`, und der Vollbild-Browser
+nutzt WebKitGTK.
 
 ## Installation
 
-Auf dem Pi (per SSH oder im Terminal):
+Auf dem Gerät (per SSH oder im Terminal):
 
 ```bash
 git clone https://github.com/Backofenkartoffell/smart-display-hub.git
@@ -35,7 +45,7 @@ bash smart-display-hub/install.sh
 sudo reboot
 ```
 
-Ohne git: Lade das ZIP von GitHub herunter, kopiere den Ordner auf den Pi und führe darin `bash install.sh` aus.
+Ohne git: Lade das ZIP von GitHub herunter, kopiere den Ordner auf das Gerät und führe darin `bash install.sh` aus.
 
 Danach öffnet sich das Dashboard automatisch im Vollbild.
 
@@ -54,17 +64,17 @@ Beim Antippen eines Eingabefelds erscheint eine Bildschirmtastatur.
 | 🖥️ PC       | IP des PCs, auf dem LibreHardwareMonitor mit „Remote Web Server“ läuft (Port 8085) |
 
 Alle Einstellungen liegen in `~/dashboard/settings.json`. Nur der Benutzer kann die Datei lesen.
-Passwörter bleiben auf dem Pi und werden in der Oberfläche nie angezeigt.
+Passwörter bleiben auf dem Gerät und werden in der Oberfläche nie angezeigt.
 
 ### Windows-PC (für OBS und PC-Auslastung)
 
 - **OBS:** Werkzeuge → WebSocket-Server-Einstellungen → „WebSocket-Server aktivieren“. Das Passwort steht unter „Verbindungsinformationen anzeigen“.
 - **LibreHardwareMonitor:** Options → Remote Web Server → Run.
-- **Firewall:** In der Windows-Firewall eingehende Verbindungen auf TCP 4455 (OBS) und 8085 (LibreHardwareMonitor) nur von der IP des Pi erlauben.
+- **Firewall:** In der Windows-Firewall eingehende Verbindungen auf TCP 4455 (OBS) und 8085 (LibreHardwareMonitor) nur von der IP des Dashboard-Geräts erlauben.
   Beispiel in PowerShell als Administrator:
 
   ```
-  New-NetFirewallRule -DisplayName "Smart Display Hub" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <IP-DES-PI> -Action Allow -Profile Private
+  New-NetFirewallRule -DisplayName "Smart Display Hub" -Direction Inbound -Protocol TCP -LocalPort 4455,8085 -RemoteAddress <IP-DES-DASHBOARDS> -Action Allow -Profile Private
   ```
 
 ## Bedienung
@@ -76,7 +86,7 @@ Passwörter bleiben auf dem Pi und werden in der Oberfläche nie angezeigt.
 
 ## Tipps
 
-- Den Pi vor dem Ausstecken immer herunterfahren (`sudo shutdown now`). Sonst können Einstellungen oder das WLAN-Passwort verloren gehen.
+- Das Gerät vor dem Ausstecken immer herunterfahren (`sudo shutdown now`). Sonst können Einstellungen oder das WLAN-Passwort verloren gehen.
 - Deinstallieren: `bash ~/dashboard/uninstall.sh`. Damit werden der Autostart entfernt und das Dashboard beendet.
 
 ## Dateien

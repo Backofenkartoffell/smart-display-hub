@@ -379,7 +379,7 @@
     <div class="tabs">
       <button class="tab on" data-v="weather-view">Wetter</button>
       <button class="tab" data-v="timer-view">Timer</button>
-      <button class="tab" data-v="sys-view">Pi</button>
+      <button class="tab" data-v="sys-view">System</button>
       <button class="tab" data-v="pc-view">PC</button>
     </div>
     <div id="weather-view" style="display:flex;flex-direction:column;height:100%">
@@ -412,7 +412,7 @@
     </div>
 
     <div id="sys-view">
-      <div class="label">Raspberry Pi</div>
+      <div class="label" id="sys-name">System</div>
       <div class="bar-row"><span>Temperatur</span><div class="bar"><i id="b-temp"></i></div><b id="v-temp">–</b></div>
       <div class="bar-row"><span>CPU</span><div class="bar"><i id="b-cpu"></i></div><b id="v-cpu">–</b></div>
       <div class="bar-row"><span>RAM</span><div class="bar"><i id="b-ram"></i></div><b id="v-ram">–</b></div>
@@ -585,7 +585,7 @@
         <div class="field">
           <div class="sub">Homebridge-Adresse</div>
           <input type="text" id="hb-url" autocomplete="off">
-          <p class="help" data-en="Address of the Homebridge UI. If Homebridge runs on this Pi, keep &lt;b&gt;http://127.0.0.1:8581&lt;/b&gt;.">Adresse der Homebridge-Oberfläche. Läuft Homebridge auf diesem Pi, bleibt sie <b>http://127.0.0.1:8581</b>.</p>
+          <p class="help" data-en="Address of the Homebridge UI. If Homebridge runs on this device, keep &lt;b&gt;http://127.0.0.1:8581&lt;/b&gt;.">Adresse der Homebridge-Oberfläche. Läuft Homebridge auf diesem Gerät, bleibt sie <b>http://127.0.0.1:8581</b>.</p>
         </div>
         <div class="two-col">
           <div class="field">
@@ -597,8 +597,8 @@
             <input type="password" id="hb-pass" autocomplete="off">
           </div>
         </div>
-        <p class="help" data-en="Login of the Homebridge UI. Tip: create a separate user just for the dashboard under &lt;b&gt;Users&lt;/b&gt; in Homebridge. The password stays on the Pi and is never shown – leave the field empty to keep the old password.">Login der Homebridge-Oberfläche. Tipp: In Homebridge unter <b>Benutzer</b> einen eigenen Benutzer nur fürs Dashboard anlegen.
-          Das Passwort bleibt auf dem Pi und wird nie angezeigt – Feld leer lassen = altes Passwort behalten.</p>
+        <p class="help" data-en="Login of the Homebridge UI. Tip: create a separate user just for the dashboard under &lt;b&gt;Users&lt;/b&gt; in Homebridge. The password stays on this device and is never shown – leave the field empty to keep the old password.">Login der Homebridge-Oberfläche. Tipp: In Homebridge unter <b>Benutzer</b> einen eigenen Benutzer nur fürs Dashboard anlegen.
+          Das Passwort bleibt auf diesem Gerät und wird nie angezeigt – Feld leer lassen = altes Passwort behalten.</p>
         <div class="in-row"><button class="btn wide" id="hb-save">💾 Speichern &amp; verbinden</button></div>
         <div class="test-res" id="hb-res"></div>
         <div class="field" id="hb-dev-box" style="display:none">
@@ -628,8 +628,8 @@
         <div class="field">
           <div class="sub">Passwort</div>
           <input type="password" id="obs-pass" autocomplete="off">
-          <p class="help" data-en="In OBS: &lt;b&gt;Tools → WebSocket Server Settings&lt;/b&gt; → “Enable WebSocket server” → &lt;b&gt;Show Connect Info&lt;/b&gt;. Leave empty to keep the old password. Port 4455 must be allowed for the Pi in the Windows firewall.">In OBS: <b>Werkzeuge → WebSocket-Server-Einstellungen</b> → „WebSocket-Server aktivieren“ → <b>Verbindungsinformationen anzeigen</b>.
-            Leer lassen = altes Passwort behalten. In der Windows-Firewall muss Port 4455 für den Pi erlaubt sein.</p>
+          <p class="help" data-en="In OBS: &lt;b&gt;Tools → WebSocket Server Settings&lt;/b&gt; → “Enable WebSocket server” → &lt;b&gt;Show Connect Info&lt;/b&gt;. Leave empty to keep the old password. Port 4455 must be allowed for this device in the Windows firewall.">In OBS: <b>Werkzeuge → WebSocket-Server-Einstellungen</b> → „WebSocket-Server aktivieren“ → <b>Verbindungsinformationen anzeigen</b>.
+            Leer lassen = altes Passwort behalten. In der Windows-Firewall muss Port 4455 für dieses Gerät erlaubt sein.</p>
         </div>
         <div class="in-row"><button class="btn wide" id="obs-save">💾 Speichern &amp; verbinden</button></div>
         <div class="test-res" id="obs-res"></div>
@@ -653,8 +653,8 @@
             <input type="text" id="pc-port" inputmode="numeric" autocomplete="off">
           </div>
         </div>
-        <p class="help" data-en="Shows the load of a Windows PC in the &lt;b&gt;PC&lt;/b&gt; tab. Start &lt;b&gt;LibreHardwareMonitor&lt;/b&gt; on the PC → &lt;b&gt;Options → Remote Web Server → Run&lt;/b&gt; (port 8085). Allow port 8085 for the Pi in the Windows firewall. Find the address with &lt;b&gt;ipconfig&lt;/b&gt;, as for OBS.">Zeigt die Auslastung eines Windows-PCs im Tab <b>PC</b>. Dafür auf dem PC <b>LibreHardwareMonitor</b> starten →
-          <b>Options → Remote Web Server → Run</b> (Port 8085). In der Windows-Firewall Port 8085 für den Pi freigeben.
+        <p class="help" data-en="Shows the load of a Windows PC in the &lt;b&gt;PC&lt;/b&gt; tab. Start &lt;b&gt;LibreHardwareMonitor&lt;/b&gt; on the PC → &lt;b&gt;Options → Remote Web Server → Run&lt;/b&gt; (port 8085). Allow port 8085 for this device in the Windows firewall. Find the address with &lt;b&gt;ipconfig&lt;/b&gt;, as for OBS.">Zeigt die Auslastung eines Windows-PCs im Tab <b>PC</b>. Dafür auf dem PC <b>LibreHardwareMonitor</b> starten →
+          <b>Options → Remote Web Server → Run</b> (Port 8085). In der Windows-Firewall Port 8085 für dieses Gerät freigeben.
           Adresse wie bei OBS über <b>ipconfig</b> herausfinden.</p>
         <div class="in-row"><button class="btn wide" id="pc-save">💾 Speichern &amp; testen</button></div>
         <div class="test-res" id="pc-res"></div>
@@ -732,7 +732,7 @@ if (DEMO) {
     if (u.includes("geocoding-api")) return J({ results: [{ name: "Berlin", admin1: "Berlin", country: N("Deutschland", "Germany"), latitude: 52.52, longitude: 13.405 }] });
     if (u.startsWith("/api/hb/set")) return J({ ok: true });
     if (u.startsWith("/api/hb") || u.startsWith("/api/test/hb")) return J({ ok: true, items });
-    if (u.startsWith("/api/stats")) return J({ temp: 48.3, cpu: 12, ram: 41, disk: 37, uptime: 3 * 86400 + 5 * 3600 + 1260, time: Date.now() / 1000 });
+    if (u.startsWith("/api/stats")) return J({ temp: 48.3, cpu: 12, ram: 41, disk: 37, uptime: 3 * 86400 + 5 * 3600 + 1260, model: "Raspberry Pi 3 Model B", time: Date.now() / 1000 });
     if (u.startsWith("/api/pc") || u.startsWith("/api/test/pc")) return J({ online: true, ok: true, cpu: { name: "Intel Core i7", load: 23, temp: 54 },
       ram: { load: 46, used: 14.6, total: 32 }, gpu: { name: "NVIDIA GeForce RTX", load: 31, temp: 49, vram_used: 2900, vram_total: 8192 } });
     if (u.startsWith("/api/settings")) return J(set);
@@ -811,6 +811,11 @@ const SCALES = [80, 90, 100, 110, 120, 130];
    die Einstellung "Skalierung" kommt obendrauf. Alle Seiten (auch OBS, Einstellungen, Tastatur) skalieren mit. */
 const BASE_W = 1024, BASE_H = 600;
 let SCALE = 1;
+/* Ortsname im Wetter-Kopf darf nicht unter die Tabs laufen (Tab-Breite haengt von Sprache/Schrift ab) */
+function fitPlace() {
+  const tabs = document.querySelector("#multi .tabs"), wp = $("w-place");
+  if (tabs && wp && tabs.offsetWidth) wp.style.maxWidth = Math.max(60, tabs.offsetLeft - wp.offsetLeft - 10) + "px";
+}
 function applyScale() {
   const auto = Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H);
   const s = SCALE = auto * DESIGN.scale / 100;
@@ -825,6 +830,7 @@ function applyScale() {
   k.style.transform = s === 1 ? "" : `scale(${s})`;
   k.style.transformOrigin = "0 100%";
   k.style.width = w; k.style.right = "auto";
+  fitPlace();
 }
 window.addEventListener("resize", applyScale);
 function applyDesign() {
@@ -1036,6 +1042,7 @@ function setBar(id, pct, txt, warn) {
 async function loadStats() {
   try {
     const s = await (await fetch("/api/stats")).json();
+    if (s.model) $("sys-name").textContent = s.model;
     if (s.temp !== null) setBar("temp", s.temp, s.temp + " °C", 75);
     setBar("cpu", s.cpu, s.cpu + " %", 90);
     setBar("ram", s.ram, s.ram + " %", 90);
@@ -1239,7 +1246,7 @@ async function obsConnect() {
   obs.ws = ws;
   ws.onmessage = async ev => {
     const m = JSON.parse(ev.data), d = m.d || {};
-    if (m.op === 0) {                      // Hello -> Identify (mit Passwort-Hash vom Pi-Server)
+    if (m.op === 0) {                      // Hello -> Identify (mit Passwort-Hash vom lokalen Server)
       const ident = { rpcVersion: 1, eventSubscriptions: 1 | 4 | 64 };   // General, Scenes, Outputs
       if (d.authentication) {
         if (!info.password) { obs.err = "nopw"; ws.close(); return; }
@@ -1567,6 +1574,7 @@ function applyLayout() {
     el.classList.toggle("small", i < 2);
   });
   document.querySelectorAll("[data-big]").forEach(b => b.classList.toggle("on", b.dataset.big === LAY.big));
+  fitPlace();
 }
 function saveLayout() { try { localStorage.setItem("layout", JSON.stringify(LAY)); } catch (e) {} applyLayout(); }
 document.querySelectorAll("[data-big]").forEach(b => b.addEventListener("click", () => { LAY.big = b.dataset.big; saveLayout(); }));
@@ -1637,6 +1645,8 @@ function layEnd(e, cancel) {
 document.addEventListener("pointerup", e => layEnd(e));
 document.addEventListener("pointercancel", e => layEnd(e, true));
 applyLayout();
+if (document.fonts) document.fonts.ready.then(fitPlace);
+window.addEventListener("load", fitPlace);
 
 /* ---------- Bildschirmtastatur (fuer Eingabefelder in den Einstellungen) ---------- */
 const OSK = {
@@ -1819,7 +1829,7 @@ const EN_TXT = {
 };
 function trTree(root) {
   if (LANG !== "en") return;
-  const skip = n => n.parentElement && n.parentElement.closest(".nm, [data-scene], .pick[data-i], .cur-val, #pc-name, #w-place, #cal-title");
+  const skip = n => n.parentElement && n.parentElement.closest(".nm, [data-scene], .pick[data-i], .cur-val, #pc-name, #sys-name, #w-place, #cal-title");
   if (root.nodeType === 3) {
     const t = root.nodeValue.trim();
     if (t && EN_TXT[t] && !skip(root)) root.nodeValue = root.nodeValue.replace(t, EN_TXT[t]);

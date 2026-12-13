@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kleiner lokaler Server fuer das Pi-Dashboard.
+"""Kleiner lokaler Server fuer den Smart Display Hub.
 Liefert die Webseite aus ./www und Systemwerte unter /api/stats."""
 import base64
 import hashlib
@@ -95,7 +95,7 @@ def pc_stats():
 
 
 # OBS WebSocket (OBS 28+): Adresse + Passwort aus settings.json.
-# Das Passwort verlaesst den Pi-Server nie - die Seite bekommt nur den fertigen Auth-Hash.
+# Das Passwort verlaesst diesen Server nie - die Seite bekommt nur den fertigen Auth-Hash.
 def obs_conf():
     return settings.get()["obs"]
 
@@ -120,6 +120,30 @@ def cpu_percent():
     return round(pct)
 
 
+_model = None
+
+
+def model():
+    """Geraetename fuer die Anzeige: Raspberry-Pi-Modell, sonst PC-Modell, sonst Hostname."""
+    global _model
+    if _model is None:
+        _model = ""
+        for path in ("/proc/device-tree/model", "/sys/class/dmi/id/product_name"):
+            try:
+                with open(path) as f:
+                    _model = f.read().strip("\x00 \n")
+            except OSError:
+                continue
+            if _model and "to be filled" not in _model.lower():
+                break
+            _model = ""
+        if not _model:
+            import socket
+            _model = socket.gethostname()
+        _model = re.sub(r"\s+Rev\s+\S+$", "", _model)[:32]
+    return _model
+
+
 def stats():
     temp = None
     try:
@@ -142,6 +166,7 @@ def stats():
         "ram": round(100 * used / mem["MemTotal"]),
         "disk": round(100 * du.used / du.total),
         "uptime": uptime,
+        "model": model(),
         "time": int(time.time()),
     }
 
