@@ -104,6 +104,14 @@
   #restarting .i { font-size: 56px; animation: spin 2s linear infinite; }
   #restarting .s { font-size: 15px; color: #aaa; max-width: 520px; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  #tm-res:empty { min-height: 0; margin: 0; }
+  .tm-now { font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .tm-set { display: grid; grid-template-columns: repeat(3, 1fr) 18px repeat(2, 1fr); gap: 8px; align-items: center; margin-bottom: 10px; }
+  .tm-sp { display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: center; }
+  .tm-sp .btn { height: 46px; font-size: 20px; }
+  .tm-sp b { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .tm-sp small { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .tm-gap { text-align: center; font-size: 26px; color: var(--muted); }
 
   /* Einstellungen */
   #settings { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; padding: 10px; gap: 10px; z-index: 20; }
@@ -112,8 +120,8 @@
   #set-close { border: 2px solid var(--faint); font-size: 20px; height: 50px; }
   #set-status:empty { display: none; }
   .set-body { flex: 1; display: grid; grid-template-columns: 190px 1fr; gap: 10px; min-height: 0; }
-  .set-nav { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px; overflow-y: auto; }
-  .set-nav button { flex: none; height: 54px; border: 2px solid var(--faint); border-radius: 12px; background: var(--card2); color: var(--text);
+  .set-nav { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px; overflow-y: auto; }
+  .set-nav button { flex: none; height: 48px; border: 2px solid var(--faint); border-radius: 12px; background: var(--card2); color: var(--text);
     font-size: 18px; font-family: inherit; text-align: left; padding: 0 12px; }
   .set-nav button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   .set-main { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px; overflow-y: auto; }
@@ -544,6 +552,7 @@
       <button data-page="zuhause">🏠 Zuhause</button>
       <button data-page="obs">🎬 OBS</button>
       <button data-page="pc">🖥️ PC</button>
+      <button data-page="zeit">🕒 Uhrzeit</button>
       <button data-page="update" id="nav-update">🔄 Update</button>
       <button data-page="info">ℹ️ Hilfe</button>
     </nav>
@@ -731,6 +740,39 @@
         <div class="test-res" id="pc-res"></div>
       </div>
 
+      <div class="spage" id="sec-zeit">
+        <div class="field">
+          <div class="sub">Systemzeit</div>
+          <div class="tm-now" id="tm-now">–</div>
+          <div class="help" id="tm-info"></div>
+          <div class="test-res" id="tm-res"></div>
+        </div>
+        <div class="field">
+          <div class="sub">Automatisch über das Internet</div>
+          <div class="seg">
+            <button class="btn small" data-ntp="1">An</button>
+            <button class="btn small" data-ntp="0">Aus</button>
+          </div>
+          <button class="btn wide" id="tm-web" style="margin-top:8px">🌐 Zeit jetzt aus dem Internet holen</button>
+          <p class="help" data-en="Normally the clock sets itself via the internet. If it is still wrong (e.g. because time servers are blocked in your network), this button takes the time once from a web server.">Normalerweise stellt sich die Uhr selbst über das Internet. Stimmt sie trotzdem nicht (z. B. weil Zeitserver im Netzwerk blockiert sind),
+            holt dieser Knopf die Zeit einmalig von einem Webserver.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Manuell stellen</div>
+          <div class="tm-set" id="tm-set"></div>
+          <button class="btn wide" id="tm-apply">✓ Datum und Uhrzeit übernehmen</button>
+          <p class="help" data-en="For devices without internet. The automatic time is switched off. A Raspberry Pi has no clock battery: without internet the time is wrong again after it was switched off.">Für Geräte ohne Internet. Die automatische Zeit wird dabei ausgeschaltet.
+            Ein Raspberry Pi hat keine Uhr-Batterie: Ohne Internet stimmt die Zeit nach dem Ausschalten wieder nicht.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Zeitzone</div>
+          <button class="btn wide" id="tm-tz-place" style="display:none"></button>
+          <div class="in-row" style="margin-top:8px"><input type="text" id="tm-tz-q" placeholder="Zeitzone suchen, z. B. Berlin" autocomplete="off" data-enter="tm-tz-go"><button class="btn" id="tm-tz-go">Suchen</button></div>
+          <div id="tm-tz-res"></div>
+          <p class="help" data-en="Determines the local time incl. daylight saving time. After a change the dashboard restarts briefly.">Bestimmt die Ortszeit inklusive Sommer-/Winterzeit. Nach einer Änderung startet das Dashboard kurz neu.</p>
+        </div>
+      </div>
+
       <div class="spage" id="sec-update">
         <div class="field">
           <div class="sub">Version</div>
@@ -841,6 +883,8 @@ if (DEMO) {
     if (u.startsWith("/api/pc") || u.startsWith("/api/test/pc")) return J({ online: true, ok: true, cpu: { name: "Intel Core i7", load: 23, temp: 54 },
       ram: { load: 46, used: 14.6, total: 32 }, gpu: { name: "NVIDIA GeForce RTX", load: 31, temp: 49, vram_used: 2900, vram_total: 8192 } });
     if (u.startsWith("/api/settings")) return J(set);
+    if (u.startsWith("/api/time/zones")) return J({ zones: ["Europe/Berlin", "Europe/Busingen"] });
+    if (u.startsWith("/api/time")) return J({ ok: true, now: Date.now() / 1000, timezone: "Europe/Berlin", ntp: true, synced: true, canNtp: true });
     if (u.startsWith("/api/update/installed")) return J({ sha: "1c530cd0000000000000000000000000000000ab", date: "2026-12-13T01:20:00Z" });
     if (u.startsWith("/api/update")) return J({ ok: true, available: true, ahead: 2,
       installed: { sha: "1c530cd0000000000000000000000000000000ab", date: "2026-12-13T01:20:00Z" },
@@ -1118,8 +1162,10 @@ const wmo = c => { const w = WMO[c] || ["❔", "–"]; return LANG === "en" ? [w
 /* Wetter: das letzte erfolgreiche Ergebnis wird gespeichert. Ohne Internet bleibt es mit Hinweis
    "offline · Stand hh:mm" stehen; gab es noch nie Daten, erscheint eine Offline-Ansicht. */
 let wTimer = null;
+let W_TZ = "";
 function wRender(j, stale) {
   const c = j.current, wv = $("weather-view");
+  if (j.timezone) W_TZ = j.timezone;
   wv.classList.remove("offline", "loading");
   $("w-place").textContent = `${L("Wetter", "Weather")} · ${CFG.ortName}`;
   $("w-icon").textContent = wmo(c.weather_code)[0];
@@ -1559,6 +1605,7 @@ function showPage(p) {
   if (p === "zuhause" && SET) hbDevices();
   if (p === "obs") obsSceneSetup();
   if (p === "update") { updCheck(false); bkLoad(); }
+  if (p === "zeit") tmLoad(true);
 }
 function fillSettings() {
   if (!SET) return;
@@ -1827,6 +1874,72 @@ applyLayout();
 if (document.fonts) document.fonts.ready.then(fitTiles);
 window.addEventListener("load", fitTiles);
 
+/* ---------- Uhrzeit ---------- */
+const TM_ERR = { noperm: L("Keine Berechtigung: Zum Ändern der Systemzeit braucht es Admin-Rechte (sudo ohne Passwort für timedatectl). Auf Raspberry Pi OS ist das Standard – siehe README.",
+                         "No permission: changing the system time needs admin rights (sudo without password for timedatectl). This is the default on Raspberry Pi OS – see README."),
+  notimedatectl: L("timedatectl nicht gefunden – das System nutzt kein systemd.", "timedatectl not found – this system does not use systemd."),
+  offline: L("Keine Internetverbindung.", "No internet connection."), badtz: L("Unbekannte Zeitzone.", "Unknown time zone."),
+  badtime: L("Ungültiges Datum.", "Invalid date.") };
+let TM = null, TMV = null, tmTimer = null;
+function tmShowNow() {
+  if (!$("sec-zeit").classList.contains("on") || $("settings").style.display !== "flex") { clearInterval(tmTimer); tmTimer = null; return; }
+  $("tm-now").textContent = new Date().toLocaleString(LOC, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+const TM_F = [["d", L("Tag", "Day")], ["mo", L("Monat", "Month")], ["y", L("Jahr", "Year")], null, ["h", L("Std", "Hour")], ["mi", L("Min", "Min")]];
+function tmRenderSet() {
+  $("tm-set").innerHTML = TM_F.map(f => f ? `<div class="tm-sp"><small>${f[1]}</small><button class="btn" data-tm="${f[0]}" data-st="1">▲</button>` +
+    `<b>${f[0] === "y" ? TMV.y : pad(TMV[f[0]])}</b><button class="btn" data-tm="${f[0]}" data-st="-1">▼</button></div>` : `<div class="tm-gap">·</div>`).join("");
+}
+$("tm-set").addEventListener("click", e => {
+  const b = e.target.closest("[data-tm]"); if (!b) return;
+  const k = b.dataset.tm, st = +b.dataset.st, lim = { mo: [1, 12], y: [2024, 2099], h: [0, 23], mi: [0, 59] };
+  if (k === "d") { const max = new Date(TMV.y, TMV.mo, 0).getDate(); TMV.d = (TMV.d - 1 + st + max) % max + 1; }
+  else { const [a, z] = lim[k], n = z - a + 1; TMV[k] = (TMV[k] - a + st + n) % n + a; }
+  TMV.d = Math.min(TMV.d, new Date(TMV.y, TMV.mo, 0).getDate());
+  tmRenderSet();
+});
+async function tmLoad(resetSet) {
+  try { TM = await (await fetch("/api/time")).json(); } catch (e) { return; }
+  if (resetSet || !TMV) { const n = new Date(); TMV = { y: n.getFullYear(), mo: n.getMonth() + 1, d: n.getDate(), h: n.getHours(), mi: n.getMinutes() }; tmRenderSet(); }
+  if (!tmTimer) { tmShowNow(); tmTimer = setInterval(tmShowNow, 1000); }
+  if (!TM.ok) { $("tm-info").textContent = ""; return testRes("tm-res", "bad", TM_ERR[TM.error] || esc(TM.error)); }
+  $("tm-info").innerHTML = `${L("Zeitzone", "Time zone")} <b>${esc(TM.timezone)}</b> · ` + (TM.ntp
+    ? (TM.synced ? L("automatisch abgeglichen ✓", "synchronised automatically ✓") : L("automatisch – noch nicht abgeglichen (Internet?)", "automatic – not synchronised yet (internet?)"))
+    : L("automatische Zeit ist aus", "automatic time is off"));
+  document.querySelectorAll("[data-ntp]").forEach(b => b.classList.toggle("on", (b.dataset.ntp === "1") === !!TM.ntp));
+  const tz = W_TZ && W_TZ !== TM.timezone ? W_TZ : "";
+  $("tm-tz-place").style.display = tz ? "" : "none";
+  if (tz) { $("tm-tz-place").textContent = `📍 ${L("Zeitzone vom Wetter-Ort übernehmen", "Use the weather location's time zone")}: ${tz}`; $("tm-tz-place").dataset.tz = tz; }
+}
+async function tmPost(body, okText, restart) {
+  testRes("tm-res", "", L("Einen Moment …", "One moment …"));
+  try {
+    const r = await postJson("/api/time", body);
+    if (r.ok === false) throw new Error(r.error);
+    if (restart) return waitRestart(null, L("Zeitzone geändert – wird neu gestartet …", "Time zone changed – restarting …"));
+    testRes("tm-res", "ok", okText); tmLoad(false);
+  } catch (e) { testRes("tm-res", "bad", TM_ERR[e.message] || `${L("Fehler", "Error")}: ${esc(e.message)}`); }
+}
+document.querySelectorAll("[data-ntp]").forEach(b => b.addEventListener("click", () =>
+  tmPost({ action: "ntp", on: b.dataset.ntp === "1" }, b.dataset.ntp === "1" ? L("Automatische Zeit ist an ✓", "Automatic time is on ✓") : L("Automatische Zeit ist aus", "Automatic time is off"))));
+$("tm-web").onclick = () => tmPost({ action: "web" }, L("Zeit aus dem Internet übernommen ✓", "Time taken from the internet ✓"));
+$("tm-apply").onclick = () => confirm2($("tm-apply"), () => tmPost({ action: "set", ...TMV }, L("Uhrzeit gestellt ✓", "Time set ✓")));
+async function tmTzSet(name) {
+  const r = await postJson("/api/time", { action: "tz", name }).catch(() => ({ ok: false, error: "?" }));
+  if (r.ok === false) return testRes("tm-res", "bad", TM_ERR[r.error] || esc(r.error));
+  // Der Browser merkt sich die Zeitzone beim Start -> Dashboard neu starten
+  await postJson("/api/restart").catch(() => {});
+  waitRestart(null, L("Zeitzone geändert – wird neu gestartet …", "Time zone changed – restarting …"));
+}
+$("tm-tz-place").onclick = () => confirm2($("tm-tz-place"), () => tmTzSet($("tm-tz-place").dataset.tz));
+$("tm-tz-go").onclick = async () => {
+  const q = $("tm-tz-q").value.trim(); if (!q) return;
+  const d = await (await fetch("/api/time/zones?q=" + encodeURIComponent(q))).json().catch(() => ({ zones: [] }));
+  $("tm-tz-res").innerHTML = d.zones.length ? d.zones.map(z => `<button class="pick" data-tz="${esc(z)}">${esc(z.replace(/_/g, " "))}</button>`).join("")
+    : `<div class="help">${L("Nichts gefunden – auf Englisch suchen, z. B. Berlin, Vienna, Zurich.", "Nothing found – try e.g. Berlin, London, New York.")}</div>`;
+  $("tm-tz-res").querySelectorAll("[data-tz]").forEach(b => b.onclick = () => confirm2(b, () => tmTzSet(b.dataset.tz)));
+};
+
 /* ---------- Update & Backup ---------- */
 let updLatest = null;
 const uiSnap = () => { const o = {}; ["design", "layout"].forEach(k => { try { const v = localStorage.getItem(k); if (v) o[k] = v; } catch (e) {} }); return o; };
@@ -2078,6 +2191,14 @@ const EN_TXT = {
 "Kein Zugang": "No access",
 "Gespeichert ✓": "Saved ✓",
 "Automatisch nach Updates suchen": "Check for updates automatically",
+"🕒 Uhrzeit": "🕒 Time",
+"Systemzeit": "System time",
+"Automatisch über das Internet": "Automatically via the internet",
+"🌐 Zeit jetzt aus dem Internet holen": "🌐 Get the time from the internet now",
+"Manuell stellen": "Set manually",
+"✓ Datum und Uhrzeit übernehmen": "✓ Apply date and time",
+"Zeitzone": "Time zone",
+"Zeitzone suchen, z. B. Berlin": "Search time zone, e.g. London",
 "🔍 Nach Updates suchen": "🔍 Check for updates",
 "⬇ Jetzt aktualisieren": "⬇ Update now",
 "💾 Backup jetzt erstellen": "💾 Create backup now",

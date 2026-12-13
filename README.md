@@ -34,7 +34,8 @@ Light enough to run on a Raspberry Pi 3 next to Homebridge.
 - **OBS remote**: switch scenes, start or stop recording, toggle the replay buffer and save replays
   (obs-websocket, built into OBS 28+)
 - **Layout**: tap two tiles to swap them, or drag one onto another; the large tile can go on the left or the right
-- **Design**: 4 color schemes (incl. OLED black), accent colors, bold text, scaling 80–130 %
+- **Design**: 4 color schemes (incl. OLED black), accent colors, bold text, scaling 80–130 % (nothing gets cut off:
+  a tile whose content would not fit is scaled up only as far as it fits)
 - On-screen keyboard for all input fields; mouse support with a pointer that hides itself
 
 ## Requirements
@@ -85,10 +86,19 @@ Tap **⚙** in the top left. Every option has a short explanation next to it.
 | 🏠 Home    | Homebridge address and login, then the devices to show and the temperature sensor     |
 | 🎬 OBS     | PC IP, port 4455, password, then the scenes to show                                   |
 | 🖥️ PC      | IP of the PC running LibreHardwareMonitor (port 8085)                                 |
+| 🕒 Time    | System time, time zone, automatic time on/off, get time from the internet, set manually |
 | 🔄 Update  | Check for and install updates, create and restore backups                             |
 
 All settings are stored in `~/dashboard/settings.json` with permissions 600. Passwords stay on the device and are never
 sent to the page. For OBS, the local server computes the login hash itself.
+
+### Time
+
+**⚙ → 🕒 Time** shows the system time and time zone. If the time is wrong you can switch the automatic (internet)
+time on, take the time once from a web server (helps when time servers are blocked), set date and time by hand, or
+change the time zone (search, or one tap for the weather location's zone). Changing the time uses `timedatectl` and
+needs admin rights without a password prompt; this is the default on Raspberry Pi OS. On other systems allow it e.g. with
+a sudoers rule for `timedatectl`, otherwise the page shows a hint.
 
 ### Updates and backups
 
@@ -124,6 +134,7 @@ Forks: set your own repository in `updater.py` (`REPO = "user/repo"`).
 | `settings.py`    | reads and writes `settings.json`                                     |
 | `updater.py`     | update check and installation from GitHub                            |
 | `backup.py`      | create, list and restore backups                                     |
+| `timeset.py`     | system time and time zone (timedatectl)                              |
 | `www/index.html` | the whole interface (HTML/CSS/JS, no build step)                     |
 
 ### Larger screens

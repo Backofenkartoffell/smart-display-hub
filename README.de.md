@@ -29,7 +29,7 @@ Eingerichtet wird alles direkt am Bildschirm, die Oberfläche gibt es auf Deutsc
 - Python 3 mit PyGObject, GTK 3 und WebKit2GTK 4.1 (installiert der Installer)
 - Internet (für Wetter und die Installation der Pakete)
 - Ein Touchbildschirm, **empfohlen 1024 × 600 oder größer**. Die Oberfläche passt sich automatisch an jede Auflösung an
-  (z. B. 1280 × 800 oder 1920 × 1080); mit „Skalierung“ in den Einstellungen wird alles zusätzlich etwas größer oder kleiner.
+  (z. B. 1280 × 800 oder 1920 × 1080); mit „Skalierung“ in den Einstellungen wird alles zusätzlich etwas größer oder kleiner – abgeschnitten wird dabei nichts: Eine Kachel wird nur so weit vergrößert, wie ihr Inhalt hineinpasst.
 - Beim Raspberry Pi: ein gutes Netzteil (5 V / 2,5–3 A). Bei Unterspannung wird alles langsam.
 
 Windows und macOS werden nicht unterstützt: Der lokale Server liest Systemwerte aus `/proc`, und der Vollbild-Browser
@@ -62,10 +62,19 @@ Beim Antippen eines Eingabefelds erscheint eine Bildschirmtastatur.
 | 🏠 Zuhause  | Homebridge-Adresse und Login, danach Geräte und Raumtemperatur-Sensor auswählen  |
 | 🎬 OBS      | IP des PCs, Port 4455 und Passwort aus OBS → Werkzeuge → WebSocket-Server-Einstellungen, danach die angezeigten Szenen |
 | 🖥️ PC       | IP des PCs, auf dem LibreHardwareMonitor mit „Remote Web Server“ läuft (Port 8085) |
+| 🕒 Uhrzeit  | Systemzeit, Zeitzone, automatische Zeit an/aus, Zeit aus dem Internet, manuell stellen |
 | 🔄 Update   | Nach Updates suchen und installieren, Backups erstellen und wiederherstellen      |
 
 Alle Einstellungen liegen in `~/dashboard/settings.json`. Nur der Benutzer kann die Datei lesen.
 Passwörter bleiben auf dem Gerät und werden in der Oberfläche nie angezeigt.
+
+### Uhrzeit
+
+**⚙ → 🕒 Uhrzeit** zeigt Systemzeit und Zeitzone. Stimmt die Zeit nicht, kann man die automatische Internetzeit
+einschalten, die Zeit einmalig von einem Webserver holen (hilft, wenn Zeitserver blockiert sind), Datum und Uhrzeit von
+Hand stellen oder die Zeitzone ändern (suchen oder mit einem Tipp die Zeitzone des Wetter-Orts übernehmen). Das Stellen
+läuft über `timedatectl` und braucht Admin-Rechte ohne Passwortabfrage – bei Raspberry Pi OS ist das Standard. Auf
+anderen Systemen z. B. per sudoers-Regel für `timedatectl` freigeben, sonst zeigt die Seite einen Hinweis.
 
 ### Updates und Backups
 
@@ -114,6 +123,7 @@ Für Forks: Das eigene Repository in `updater.py` eintragen (`REPO = "user/repo"
 | `settings.py`  | liest und speichert `settings.json`                            |
 | `updater.py`   | Update-Suche und -Installation von GitHub                      |
 | `backup.py`    | Backups erstellen, auflisten, wiederherstellen                 |
+| `timeset.py`   | Systemzeit und Zeitzone (timedatectl)                          |
 | `www/index.html` | die komplette Oberfläche                                     |
 
 ## Lizenz

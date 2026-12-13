@@ -8,12 +8,14 @@ import os
 import re
 import shutil
 import time
+import urllib.parse
 import urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 import hb
 import backup
 import settings
+import timeset
 import updater
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
@@ -206,6 +208,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(settings.public())
         if self.path.startswith("/api/backup"):
             return self._json({"backups": backup.list_backups(), "keep": backup.KEEP})
+        if self.path.startswith("/api/time/zones"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q", [""])[0].lower().replace(" ", "_")
+            try:
+                zones = [z for z in timeset.timezones() if q in z.lower()] if q else []
+            except timeset.TimeError:
+                zones = []
+            return self._json({"zones": zones[:40]})
+        if self.path.startswith("/api/time"):
+            return self._json(timeset.status())
         if self.path.startswith("/api/update/installed"):
             return self._json(updater.installed())
         if self.path.startswith("/api/update"):
@@ -255,6 +266,30 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(r)
             updater.restart_later(r["browser"])
             return None
+        if self.path.startswith("/api/restart"):
+            # z. B. nach Zeitzonen-Wechsel: Server und Browser uebernehmen die neue Zeitzone erst nach Neustart
+            self._json({"ok": True})
+            updater.restart_later(True)
+            return None
+        if self.path.startswith("/api/time"):
+            try:
+                d = self._body()
+                a = d.get("action")
+                if a == "ntp":
+                    timeset.set_ntp(bool(d.get("on")))
+                elif a == "tz":
+                    timeset.set_timezone(str(d.get("name", "")))
+                elif a == "set":
+                    timeset.set_local(d.get("y"), d.get("mo"), d.get("d"), d.get("h"), d.get("mi"))
+                elif a == "web":
+                    timeset.sync_web()
+                else:
+                    return self._json({"ok": False, "error": "bad"}, 400)
+            except timeset.TimeError as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            except (ValueError, TypeError):
+                return self._json({"ok": False, "error": "badtime"}, 400)
+            return self._json(timeset.status())
         if self.path.startswith("/api/test/hb"):
             return self._json(hb.accessories(max_age=0))
         if self.path.startswith("/api/test/pc"):
