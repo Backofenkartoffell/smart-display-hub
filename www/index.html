@@ -279,6 +279,42 @@
   .w-day .i { font-size: 26px; margin: 2px 0; }
   .w-day .t { font-size: 14px; }
   .w-day .t span { color: var(--muted); }
+  /* Wetter waechst mit der Kachel (hohe/hochkant Bildschirme, grosse Kachel). Basis = 1024 x 600,
+     kleiner als dort wird nichts. cqh/cqw = Prozent der Kachelhoehe/-breite. */
+  #multi { container-type: size; }
+  #weather-view .w-now { margin-top: auto; }
+  #weather-view .w-home { margin-bottom: auto; }
+  .w-icon { font-size: clamp(56px, min(23cqh, 11.5cqw), 150px); }
+  .w-temp { font-size: clamp(54px, min(22cqh, 11cqw), 140px); }
+  .w-desc { font-size: clamp(17px, min(7cqh, 3.5cqw), 34px); }
+  .w-meta { font-size: clamp(14px, min(5.6cqh, 2.8cqw), 24px); }
+  .w-home { font-size: clamp(16px, min(6.4cqh, 3.2cqw), 28px); }
+  .w-now { gap: clamp(14px, 5.5cqh, 30px); }
+  .w-day { padding: clamp(6px, 2.6cqh, 18px) 2px; }
+  .w-day .n { font-size: clamp(13px, min(5.2cqh, 2.6cqw), 22px); }
+  .w-day .i { font-size: clamp(26px, min(10.5cqh, 5.2cqw), 60px); }
+  .w-day .t { font-size: clamp(14px, min(5.6cqh, 2.8cqw), 24px); }
+  .w-off .i { font-size: clamp(46px, min(18cqh, 9cqw), 110px); }
+  .w-off .t { font-size: clamp(20px, min(8cqh, 4cqw), 34px); }
+  .w-off .s { font-size: clamp(14px, min(5.6cqh, 2.8cqw), 22px); max-width: min(90%, 560px); }
+  /* Hohe Kachel (Hochformat-Bildschirm oder grosse Kachel): Wetter gestapelt und groesser */
+  @container (max-aspect-ratio: 3/2) {
+    #weather-view .w-now { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center;
+      column-gap: clamp(14px, 4cqw, 40px); row-gap: 6px; text-align: center; }
+    #weather-view .w-now > div:last-child { grid-column: 1 / -1; }
+    .w-icon { font-size: clamp(56px, min(20cqh, 24cqw), 170px); }
+    .w-temp { font-size: clamp(54px, min(19cqh, 23cqw), 160px); }
+    .w-desc { font-size: clamp(17px, min(5.5cqh, 6cqw), 36px); }
+    .w-meta { font-size: clamp(14px, min(4cqh, 4.2cqw), 24px); }
+    #weather-view .w-home { text-align: center; font-size: clamp(16px, min(4.4cqh, 4.8cqw), 28px); margin-top: 14px; }
+    .w-day { padding: clamp(6px, 2cqh, 20px) 2px; }
+    .w-day .n { font-size: clamp(13px, min(3.6cqh, 3.6cqw), 22px); }
+    .w-day .i { font-size: clamp(26px, min(7.5cqh, 8cqw), 60px); }
+    .w-day .t { font-size: clamp(14px, min(3.8cqh, 3.8cqw), 24px); }
+    .w-off .i { font-size: clamp(46px, min(14cqh, 18cqw), 120px); }
+    .w-off .t { font-size: clamp(20px, min(5.5cqh, 6cqw), 34px); }
+    .w-off .s { font-size: clamp(14px, min(4cqh, 4.2cqw), 22px); }
+  }
 
   /* Overlay-Seiten (Timer / System) */
   .tabs { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; }
