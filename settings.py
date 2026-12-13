@@ -23,6 +23,8 @@ DEFAULTS = {
     "obsScenes": [],            # Szenen auf der OBS-Seite (leer = alle)
     # Windows-PC mit LibreHardwareMonitor (Remote Web Server)
     "pc": {"host": "", "port": 8085},
+    # Einmal am Tag bei GitHub nach einer neuen Version schauen (nur Hinweis, installiert nichts)
+    "updateCheck": True,
 }
 SECRETS = (("homebridge", "password"), ("obs", "password"))
 
@@ -121,6 +123,7 @@ def update(patch):
         new["pc"]["port"] = int(new["pc"]["port"] or 8085)
         new["homeDevices"] = [str(x) for x in new["homeDevices"]]
         new["obsScenes"] = [str(x) for x in new["obsScenes"]]
+        new["updateCheck"] = bool(new["updateCheck"])
         _write(new)
         cur.clear()
         cur.update(new)
@@ -132,5 +135,5 @@ def config_js():
     """Werte fuer die Oberflaeche als window.DASH_CONFIG."""
     d = get()
     cfg = {"ortName": d["place"]["name"], "lat": d["place"]["lat"], "lon": d["place"]["lon"],
-           "homeDevices": d["homeDevices"], "homeClimate": d["homeClimate"], "obsScenes": d["obsScenes"]}
+           "homeDevices": d["homeDevices"], "homeClimate": d["homeClimate"], "obsScenes": d["obsScenes"], "updateCheck": d["updateCheck"]}
     return "window.DASH_CONFIG = " + json.dumps(cfg, ensure_ascii=False) + ";\n"

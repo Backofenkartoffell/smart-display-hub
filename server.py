@@ -12,7 +12,9 @@ import urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 import hb
+import backup
 import settings
+import updater
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 PORT = 8080
@@ -202,6 +204,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"host": c["host"], "port": c["port"], "password": bool(c["password"])})
         if self.path.startswith("/api/settings"):
             return self._json(settings.public())
+        if self.path.startswith("/api/backup"):
+            return self._json({"backups": backup.list_backups(), "keep": backup.KEEP})
+        if self.path.startswith("/api/update/installed"):
+            return self._json(updater.installed())
+        if self.path.startswith("/api/update"):
+            return self._json(updater.check(max_age=0 if "force" in self.path else 600))
         if self.path.startswith("/config.js"):
             body = settings.config_js().encode()
             self.send_response(200)
@@ -221,6 +229,32 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(settings.update(self._body()))
             except Exception:
                 return self._json({"error": "bad"}, 400)
+        if self.path.startswith("/api/update/apply"):
+            try:
+                d = self._body()
+                r = updater.apply(str(d.get("sha", "")), d.get("ui"))
+            except updater.UpdateError as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            except Exception as e:
+                return self._json({"ok": False, "error": type(e).__name__}, 502)
+            self._json(r)
+            updater.restart_later(r["browser"])
+            return None
+        if self.path.startswith("/api/backup/create"):
+            try:
+                return self._json({"ok": True, "id": backup.create("manual", self._body().get("ui"))})
+            except Exception as e:
+                return self._json({"ok": False, "error": type(e).__name__}, 500)
+        if self.path.startswith("/api/backup/restore"):
+            try:
+                r = backup.restore(self._body().get("id"))
+            except ValueError as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            except Exception as e:
+                return self._json({"ok": False, "error": type(e).__name__}, 500)
+            self._json(r)
+            updater.restart_later(r["browser"])
+            return None
         if self.path.startswith("/api/test/hb"):
             return self._json(hb.accessories(max_age=0))
         if self.path.startswith("/api/test/pc"):

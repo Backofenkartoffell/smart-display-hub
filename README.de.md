@@ -62,9 +62,22 @@ Beim Antippen eines Eingabefelds erscheint eine Bildschirmtastatur.
 | 🏠 Zuhause  | Homebridge-Adresse und Login, danach Geräte und Raumtemperatur-Sensor auswählen  |
 | 🎬 OBS      | IP des PCs, Port 4455 und Passwort aus OBS → Werkzeuge → WebSocket-Server-Einstellungen, danach die angezeigten Szenen |
 | 🖥️ PC       | IP des PCs, auf dem LibreHardwareMonitor mit „Remote Web Server“ läuft (Port 8085) |
+| 🔄 Update   | Nach Updates suchen und installieren, Backups erstellen und wiederherstellen      |
 
 Alle Einstellungen liegen in `~/dashboard/settings.json`. Nur der Benutzer kann die Datei lesen.
 Passwörter bleiben auf dem Gerät und werden in der Oberfläche nie angezeigt.
+
+### Updates und Backups
+
+Unter **⚙ → 🔄 Update** schaut das Dashboard bei GitHub nach einer neuen Version (automatisch einmal am Tag, abschaltbar;
+ein Punkt am ⚙ zeigt an, wenn es eine gibt). **Jetzt aktualisieren** lädt sie herunter und ersetzt nur die Programmdateien,
+deine Einstellungen bleiben erhalten. Vor jedem Update wird automatisch ein Backup angelegt.
+
+Ein Backup enthält die Programmdateien, `settings.json` (mit Passwörtern) und Design/Kachel-Anordnung. Backups liegen auf
+dem Gerät in `~/dashboard/backups` (nur für deinen Benutzer lesbar), die letzten 5 bleiben erhalten. **Wiederherstellen**
+holt alles zurück und startet das Dashboard neu. Neue Systempakete installiert ein Update nicht.
+
+Für Forks: Das eigene Repository in `updater.py` eintragen (`REPO = "user/repo"`).
 
 ### Windows-PC (für OBS und PC-Auslastung)
 
@@ -99,6 +112,8 @@ Passwörter bleiben auf dem Gerät und werden in der Oberfläche nie angezeigt.
 | `server.py`    | lokaler Webserver auf 127.0.0.1:8080, Systemwerte, OBS-Anmeldung |
 | `hb.py`        | Anbindung an Homebridge                                         |
 | `settings.py`  | liest und speichert `settings.json`                            |
+| `updater.py`   | Update-Suche und -Installation von GitHub                      |
+| `backup.py`    | Backups erstellen, auflisten, wiederherstellen                 |
 | `www/index.html` | die komplette Oberfläche                                     |
 
 ## Lizenz

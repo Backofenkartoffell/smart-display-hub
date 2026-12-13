@@ -85,9 +85,22 @@ Tap **⚙** in the top left. Every option has a short explanation next to it.
 | 🏠 Home    | Homebridge address and login, then the devices to show and the temperature sensor     |
 | 🎬 OBS     | PC IP, port 4455, password, then the scenes to show                                   |
 | 🖥️ PC      | IP of the PC running LibreHardwareMonitor (port 8085)                                 |
+| 🔄 Update  | Check for and install updates, create and restore backups                             |
 
 All settings are stored in `~/dashboard/settings.json` with permissions 600. Passwords stay on the device and are never
 sent to the page. For OBS, the local server computes the login hash itself.
+
+### Updates and backups
+
+Under **⚙ → 🔄 Update** the dashboard checks GitHub for a newer version (automatically once a day, can be turned off;
+a dot on ⚙ shows when one is available). **Update now** downloads it and replaces only the program files, your
+settings stay. Before every update a backup is made automatically.
+
+A backup contains the program files, `settings.json` (including passwords) and the design/tile layout. Backups are stored
+on the device in `~/dashboard/backups` (readable only by your user); the last 5 are kept. **Restore** brings everything back
+and restarts the dashboard. New system packages are not installed by an update.
+
+Forks: set your own repository in `updater.py` (`REPO = "user/repo"`).
 
 ### Windows PC (OBS and PC stats)
 
@@ -109,6 +122,8 @@ sent to the page. For OBS, the local server computes the login hash itself.
 | `server.py`      | local web server on 127.0.0.1:8080: system stats, PC stats, OBS auth |
 | `hb.py`          | Homebridge client (cameras and alarm systems are never shown)        |
 | `settings.py`    | reads and writes `settings.json`                                     |
+| `updater.py`     | update check and installation from GitHub                            |
+| `backup.py`      | create, list and restore backups                                     |
 | `www/index.html` | the whole interface (HTML/CSS/JS, no build step)                     |
 
 ### Larger screens

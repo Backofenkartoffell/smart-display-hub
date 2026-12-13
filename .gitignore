@@ -5,3 +5,6 @@ obs.json
 __pycache__/
 *.pyc
 *.zip
+backups/
+version.json
+.update-*/

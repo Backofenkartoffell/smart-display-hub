@@ -85,6 +85,25 @@
   #gear { width: 48px; height: 48px; border: 2px solid var(--faint); border-radius: 12px;
     background: var(--card2); color: var(--text); font-size: 26px; font-family: inherit; z-index: 1; }
   #gear:active { background: var(--card2); color: var(--text); }
+  #gear { position: relative; }
+  #gear.upd::after, .set-nav button.upd::after { content: ""; position: absolute; top: -4px; right: -4px; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--warm); border: 2px solid var(--bg); }
+  .set-nav button { position: relative; }
+  .upd-ver { font-size: 17px; margin-bottom: 10px; }
+  .upd-ver span { color: var(--muted); font-size: 14px; }
+  .upd-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+  .upd-list .ch { font-size: 15px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--card2); border-radius: 6px; }
+  .bk-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: var(--card2); border-radius: 10px; }
+  .bk-row .bk-t { flex: 1; font-size: 15px; line-height: 1.35; }
+  .bk-row .bk-t span { color: var(--muted); font-size: 13px; }
+  .bk-row .btn { height: 44px; padding: 0 16px; font-size: 15px; white-space: nowrap; }
+  .btn.confirm { background: var(--warm) !important; color: #000 !important; }
+  #upd-go { background: var(--accent); color: var(--on-accent); }
+  #restarting { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.88); display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; color: #fff; font-size: 22px; text-align: center; }
+  #restarting .i { font-size: 56px; animation: spin 2s linear infinite; }
+  #restarting .s { font-size: 15px; color: #aaa; max-width: 520px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   /* Einstellungen */
   #settings { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; padding: 10px; gap: 10px; z-index: 20; }
@@ -525,6 +544,7 @@
       <button data-page="zuhause">🏠 Zuhause</button>
       <button data-page="obs">🎬 OBS</button>
       <button data-page="pc">🖥️ PC</button>
+      <button data-page="update" id="nav-update">🔄 Update</button>
       <button data-page="info">ℹ️ Hilfe</button>
     </nav>
     <div class="set-main" id="set-main">
@@ -711,6 +731,38 @@
         <div class="test-res" id="pc-res"></div>
       </div>
 
+      <div class="spage" id="sec-update">
+        <div class="field">
+          <div class="sub">Version</div>
+          <div class="upd-ver" id="upd-ver">–</div>
+          <button class="btn wide" id="upd-check">🔍 Nach Updates suchen</button>
+          <div class="test-res" id="upd-res"></div>
+          <div class="upd-list" id="upd-changes"></div>
+          <button class="btn wide" id="upd-go" style="display:none">⬇ Jetzt aktualisieren</button>
+          <p class="help" data-en="Downloads the latest version from GitHub and replaces only the program files – your settings stay. A backup is made automatically first. The dashboard then restarts briefly. New system packages are not installed this way; if an update ever needs them, the release notes will say so.">Lädt die neueste Version von GitHub und ersetzt nur die Programmdateien – deine Einstellungen bleiben erhalten.
+            Vorher wird automatisch ein Backup angelegt. Danach startet das Dashboard kurz neu. Neue Systempakete werden dabei nicht installiert;
+            falls ein Update mal welche braucht, steht das in den Änderungen.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Automatisch nach Updates suchen</div>
+          <div class="seg">
+            <button class="btn small" data-updcheck="1">An</button>
+            <button class="btn small" data-updcheck="0">Aus</button>
+          </div>
+          <p class="help" data-en="Checks GitHub once a day. If there is a new version, a dot appears on ⚙. Nothing is installed unless you tap &lt;b&gt;Update now&lt;/b&gt;.">Schaut einmal am Tag bei GitHub nach. Gibt es eine neue Version, erscheint ein Punkt am ⚙.
+            Installiert wird nur, wenn du <b>Jetzt aktualisieren</b> antippst.</p>
+        </div>
+        <div class="field">
+          <div class="sub">Backups</div>
+          <button class="btn wide" id="bk-create">💾 Backup jetzt erstellen</button>
+          <div class="test-res" id="bk-res"></div>
+          <div class="upd-list" id="bk-list"></div>
+          <p class="help" data-en="A backup saves the program, the settings (including passwords) and design/tile layout on this device (folder &lt;b&gt;backups&lt;/b&gt;, readable only by your user). One is made automatically before every update; the last 5 are kept. &lt;b&gt;Restore&lt;/b&gt;: tap twice to confirm, then the dashboard restarts.">Ein Backup sichert Programm, Einstellungen (mit Passwörtern) und Design/Kachel-Anordnung auf diesem Gerät
+            (Ordner <b>backups</b>, nur für deinen Benutzer lesbar). Vor jedem Update wird automatisch eins angelegt, die letzten 5 bleiben erhalten.
+            <b>Wiederherstellen</b>: zweimal tippen zum Bestätigen, danach startet das Dashboard neu.</p>
+        </div>
+      </div>
+
       <div class="spage" id="sec-info">
         <div class="field">
           <div class="sub">Bedienung</div>
@@ -737,6 +789,8 @@
 </div>
 
 <div id="osk"></div>
+<div id="restarting"><div class="i">🔄</div><div class="t" id="rs-t">Wird neu gestartet …</div>
+  <div class="s" id="rs-s">Das dauert meist 10–30 Sekunden. Bitte nicht ausschalten.</div></div>
 
 <script>document.write('<script src="/config.js?v=' + Date.now() + '"><\/script>');</script>
 <script>
@@ -775,7 +829,7 @@ if (DEMO) {
       temperature_2m_min: [2, 1, 4, 3, -2], precipitation_probability_max: [10, 80, 30, 0, 60] } };
   const set = { place: { name: "Berlin", lat: 52.52, lon: 13.405 }, homebridge: { url: "http://127.0.0.1:8581", username: "dashboard", passwordSet: true },
     homeDevices: CFG.homeDevices, homeClimate: CFG.homeClimate, obs: { host: "192.168.1.50", port: 4455, passwordSet: true },
-    obsScenes: [], pc: { host: "192.168.1.50", port: 8085 } };
+    obsScenes: [], pc: { host: "192.168.1.50", port: 8085 }, updateCheck: true };
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, opt) => {
     const u = String(url), J = d => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
@@ -787,6 +841,14 @@ if (DEMO) {
     if (u.startsWith("/api/pc") || u.startsWith("/api/test/pc")) return J({ online: true, ok: true, cpu: { name: "Intel Core i7", load: 23, temp: 54 },
       ram: { load: 46, used: 14.6, total: 32 }, gpu: { name: "NVIDIA GeForce RTX", load: 31, temp: 49, vram_used: 2900, vram_total: 8192 } });
     if (u.startsWith("/api/settings")) return J(set);
+    if (u.startsWith("/api/update/installed")) return J({ sha: "1c530cd0000000000000000000000000000000ab", date: "2026-12-13T01:20:00Z" });
+    if (u.startsWith("/api/update")) return J({ ok: true, available: true, ahead: 2,
+      installed: { sha: "1c530cd0000000000000000000000000000000ab", date: "2026-12-13T01:20:00Z" },
+      latest: { sha: "ce89663e0c637c4d92595a8469a758038fcfba75", date: "2026-12-13T01:39:27Z", message: "" },
+      changes: [N("Wetter-Kachel wächst mit der Kachelgröße", "Weather tile scales with its size"), N("Python mit GTK/WebKit automatisch wählen", "Pick a Python that has GTK/WebKit")] });
+    if (u.startsWith("/api/backup")) return J({ keep: 5, backups: [
+      { id: "b2", created: Date.now() / 1000 - 3600, reason: "update", sha: "b29b59b", settings: true },
+      { id: "b1", created: Date.now() / 1000 - 86400 * 2, reason: "manual", sha: "dede49a", settings: true }] });
     if (u.startsWith("/api/")) return J({});
     return realFetch(url, opt);
   };
@@ -1463,6 +1525,7 @@ function showPage(p) {
   $("set-main").scrollTop = 0;
   if (p === "zuhause" && SET) hbDevices();
   if (p === "obs") obsSceneSetup();
+  if (p === "update") { updCheck(false); bkLoad(); }
 }
 function fillSettings() {
   if (!SET) return;
@@ -1472,12 +1535,13 @@ function fillSettings() {
   $("obs-host").value = SET.obs.host; $("obs-port").value = SET.obs.port; $("obs-pass").value = "";
   $("obs-pass").placeholder = SET.obs.passwordSet ? "●●●●●● gespeichert" : "Passwort (falls in OBS gesetzt)";
   $("pc-host").value = SET.pc.host; $("pc-port").value = SET.pc.port;
+  document.querySelectorAll("[data-updcheck]").forEach(b => b.classList.toggle("on", (b.dataset.updcheck === "1") === !!SET.updateCheck));
 }
 async function saveSet(patch) {
   SET = await postJson("/api/settings", patch);
   if (SET.error) throw new Error(SET.error);
   Object.assign(CFG, { ortName: SET.place.name, lat: SET.place.lat, lon: SET.place.lon,
-    homeDevices: SET.homeDevices, homeClimate: SET.homeClimate, obsScenes: SET.obsScenes });
+    homeDevices: SET.homeDevices, homeClimate: SET.homeClimate, obsScenes: SET.obsScenes, updateCheck: SET.updateCheck });
   obsScenes();
   fillSettings(); setFlash("Gespeichert ✓");
   loadWeather(); loadHomeClimate(); loadHome();
@@ -1730,6 +1794,92 @@ applyLayout();
 if (document.fonts) document.fonts.ready.then(fitPlace);
 window.addEventListener("load", fitPlace);
 
+/* ---------- Update & Backup ---------- */
+let updLatest = null;
+const uiSnap = () => { const o = {}; ["design", "layout"].forEach(k => { try { const v = localStorage.getItem(k); if (v) o[k] = v; } catch (e) {} }); return o; };
+const fmtWhen = v => v ? new Date(typeof v === "number" ? v * 1000 : v).toLocaleString(LOC, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+function updBadge(on) { $("gear").classList.toggle("upd", !!on); $("nav-update").classList.toggle("upd", !!on); }
+// Zweimal tippen zum Bestaetigen
+function confirm2(btn, fn) {
+  if (btn.classList.contains("confirm")) { btn.classList.remove("confirm"); btn.textContent = btn.dataset.lbl; clearTimeout(btn.t); return fn(); }
+  btn.dataset.lbl = btn.textContent; btn.classList.add("confirm"); btn.textContent = L("Sicher? Nochmal tippen", "Sure? Tap again");
+  btn.t = setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = btn.dataset.lbl; }, 4000);
+}
+async function updCheck(force) {
+  testRes("upd-res", "", L("Suche nach Updates …", "Checking for updates …"));
+  $("upd-go").style.display = "none"; $("upd-changes").innerHTML = "";
+  let d;
+  try { d = await (await fetch("/api/update" + (force ? "?force=1" : ""))).json(); } catch (e) { return testRes("upd-res", "bad", L("Server nicht erreichbar", "Server not reachable")); }
+  const inst = d.installed || {};
+  $("upd-ver").innerHTML = `${L("Installiert", "Installed")}: <b>${inst.sha ? inst.sha.slice(0, 7) : L("unbekannt", "unknown")}</b>` +
+    (inst.date ? ` <span>(${fmtWhen(inst.date)})</span>` : "");
+  if (!d.ok) { updBadge(false); return testRes("upd-res", "bad", L("GitHub nicht erreichbar – keine Internetverbindung?", "GitHub not reachable – no internet connection?")); }
+  updBadge(d.available);
+  if (!d.available) return testRes("upd-res", "ok", L("Du hast die neueste Version ✓", "You have the latest version ✓"));
+  updLatest = d.latest.sha;
+  testRes("upd-res", "ok", `${L("Neue Version verfügbar", "New version available")}: <b>${d.latest.sha.slice(0, 7)}</b> (${fmtWhen(d.latest.date)})` +
+    (!inst.sha ? `<br>${L("Die installierte Version ist unbekannt – das Update installiert den neuesten Stand.", "The installed version is unknown – the update installs the latest version.")}` : "") +
+    (d.ahead ? `<br>${d.ahead} ${L(d.ahead === 1 ? "Änderung" : "Änderungen", d.ahead === 1 ? "change" : "changes")}:` : ""));
+  $("upd-changes").innerHTML = (d.changes.length ? d.changes : [d.latest.message]).map(c => `<div class="ch">${esc(c)}</div>`).join("");
+  $("upd-go").style.display = "";
+}
+function waitRestart(ui, title) {
+  $("rs-t").textContent = title; $("restarting").style.display = "flex";
+  if (ui) Object.entries(ui).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e) {} });
+  const t0 = Date.now();
+  const poll = async () => {
+    try { const r = await fetch("/api/update/installed"); if (r.ok) return location.reload(); } catch (e) {}
+    if (Date.now() - t0 > 120000) { $("rs-s").textContent = L("Dauert ungewöhnlich lange. Gerät neu starten, falls nichts passiert.", "This takes unusually long. Restart the device if nothing happens."); }
+    setTimeout(poll, 1500);
+  };
+  setTimeout(poll, 5000);                                   // Server startet ~1,5 s nach der Antwort neu
+}
+$("upd-check").onclick = () => updCheck(true);
+$("upd-go").onclick = () => confirm2($("upd-go"), async () => {
+  testRes("upd-res", "", L("Lade Update und lege Backup an …", "Downloading update and creating backup …"));
+  $("upd-go").disabled = true;
+  try {
+    const r = await postJson("/api/update/apply", { sha: updLatest, ui: uiSnap() });
+    if (!r.ok) throw new Error(r.error || "?");
+    waitRestart(null, L("Update installiert – wird neu gestartet …", "Update installed – restarting …"));
+  } catch (e) {
+    testRes("upd-res", "bad", `${L("Update fehlgeschlagen, die alte Version bleibt", "Update failed, the old version stays")} (${esc(e.message)})`);
+  }
+  $("upd-go").disabled = false;
+});
+document.querySelectorAll("[data-updcheck]").forEach(b => b.addEventListener("click", () => saveSet({ updateCheck: b.dataset.updcheck === "1" }).catch(() => {})));
+async function bkLoad() {
+  let d;
+  try { d = await (await fetch("/api/backup")).json(); } catch (e) { return; }
+  $("bk-list").innerHTML = d.backups.length ? d.backups.map(b => `<div class="bk-row"><div class="bk-t">${fmtWhen(b.created)}<br><span>` +
+      `${b.reason === "update" ? L("Automatisch vor Update", "Automatic, before update") : L("Manuell", "Manual")}` +
+      `${b.sha ? " · " + L("Version", "version") + " " + b.sha : ""}</span></div>` +
+      `<button class="btn" data-bk="${esc(b.id)}">↺ ${L("Wiederherstellen", "Restore")}</button></div>`).join("")
+    : `<div class="help">${L("Noch keine Backups.", "No backups yet.")}</div>`;
+  $("bk-list").querySelectorAll("[data-bk]").forEach(btn => btn.onclick = () => confirm2(btn, async () => {
+    testRes("bk-res", "", L("Stelle wieder her …", "Restoring …"));
+    try {
+      const r = await postJson("/api/backup/restore", { id: btn.dataset.bk });
+      if (!r.ok) throw new Error(r.error || "?");
+      waitRestart(r.ui, L("Backup wiederhergestellt – wird neu gestartet …", "Backup restored – restarting …"));
+    } catch (e) { testRes("bk-res", "bad", `${L("Wiederherstellen fehlgeschlagen", "Restore failed")} (${esc(e.message)})`); }
+  }));
+}
+$("bk-create").onclick = async () => {
+  testRes("bk-res", "", L("Erstelle Backup …", "Creating backup …"));
+  try {
+    const r = await postJson("/api/backup/create", { ui: uiSnap() });
+    if (!r.ok) throw new Error(r.error || "?");
+    testRes("bk-res", "ok", L("Backup erstellt ✓", "Backup created ✓")); bkLoad();
+  } catch (e) { testRes("bk-res", "bad", `${L("Backup fehlgeschlagen", "Backup failed")} (${esc(e.message)})`); }
+};
+// Einmal am Tag still nachsehen (nur Hinweis-Punkt am Zahnrad)
+async function updAuto() {
+  if (!CFG.updateCheck || DEMO) return;
+  try { const d = await (await fetch("/api/update")).json(); if (d.ok) updBadge(d.available); } catch (e) {}
+}
+setTimeout(updAuto, 30000); setInterval(updAuto, 24 * 3600 * 1000);
+
 /* ---------- Bildschirmtastatur (fuer Eingabefelder in den Einstellungen) ---------- */
 const OSK = {
   abc: LANG === "en"
@@ -1894,6 +2044,12 @@ const EN_TXT = {
 "Nicht eingerichtet": "Not set up",
 "Kein Zugang": "No access",
 "Gespeichert ✓": "Saved ✓",
+"Automatisch nach Updates suchen": "Check for updates automatically",
+"🔍 Nach Updates suchen": "🔍 Check for updates",
+"⬇ Jetzt aktualisieren": "⬇ Update now",
+"💾 Backup jetzt erstellen": "💾 Create backup now",
+"Wird neu gestartet …": "Restarting …",
+"Das dauert meist 10–30 Sekunden. Bitte nicht ausschalten.": "This usually takes 10–30 seconds. Please do not switch off.",
 "Zurückgesetzt ✓": "Reset ✓",
 "Fehler": "Error",
 "Suche …": "Searching …",
